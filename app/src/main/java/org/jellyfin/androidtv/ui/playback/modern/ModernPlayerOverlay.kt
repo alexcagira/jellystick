@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback.modern
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.View
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +99,14 @@ class ModernPlayerState {
 
 	/** Capsules under the title: video ("4K DoVi/HDR10+ HEVC Main 10"), audio and subtitles playing */
 	var badges by mutableStateOf<List<String>>(emptyList())
+
+	/** Menu of a button open (audio, subtitles, quality...): Back closes it, never the player */
+	internal var menu by mutableStateOf<PlayerMenu?>(null)
+	/** Scenes under the seek bar open */
+	var chaptersOpen by mutableStateOf(false)
+	/** When Back last closed a menu or the scenes: the rest of that press is theirs too */
+	@Volatile
+	var backHandledAtMs: Long = 0L
 }
 
 /**
@@ -354,6 +363,29 @@ class ModernPlayerOverlay(
 
 	fun close() = onClose()
 
+	/**
+	 * Back of the system (the fragment's callback, before it closes the player): a menu of a button
+	 * or the scenes close instead, and the release of a press that already closed one does nothing.
+	 * Returns true when Back was used here.
+	 */
+	fun handleBack(): Boolean {
+		val now = SystemClock.uptimeMillis()
+		return when {
+			state.menu != null -> {
+				state.menu = null
+				state.backHandledAtMs = now
+				true
+			}
+			state.chaptersOpen -> {
+				state.chaptersOpen = false
+				state.backHandledAtMs = now
+				true
+			}
+			now - state.backHandledAtMs < BACK_RELEASE_MS -> true
+			else -> false
+		}
+	}
+
 	/** The subtitles go up above the controls (top of the seek bar in pixels), back down with null */
 	fun setControlsTop(topPx: Float?) {
 		controller?.raiseSubtitlesAbove(topPx ?: -1f)
@@ -553,6 +585,8 @@ class ModernPlayerOverlay(
 }
 
 private const val MAX_SUBTITLE_OFFSET_MS = 30_000L
+/** Back released this soon after closing a menu belongs to that press */
+internal const val BACK_RELEASE_MS = 600L
 private const val CHANNEL_LOGO_HEIGHT = 120
 /** Live TV: the next programme is read this long after the current one ends */
 private const val LIVE_END_MARGIN_MS = 5_000L

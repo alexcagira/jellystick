@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.playback.modern
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -126,11 +127,12 @@ fun ModernPlayerScreen(
 	var controlsFocus by remember { mutableStateOf(ControlsFocus.DEFAULT) }
 	// Changes on every key press, restarts the auto hide timer
 	var lastInteraction by remember { mutableLongStateOf(0L) }
-	var menu by remember { mutableStateOf<PlayerMenu?>(null) }
+	// In the state: the fragment's Back closes it too, instead of the player (ModernPlayerOverlay.handleBack)
+	var menu by state::menu
 	// The button that opened the menu: the panel goes just above it
 	var menuAnchor by remember { mutableStateOf<Rect?>(null) }
 	// Scenes under the seek bar (↓ from it)
-	var chaptersOpen by remember { mutableStateOf(false) }
+	var chaptersOpen by state::chaptersOpen
 	// Stream info panel (☰)
 	var infoVisible by remember { mutableStateOf(false) }
 	// Position being sought: only applied with OK
@@ -251,15 +253,26 @@ fun ModernPlayerScreen(
 					return@onPreviewKeyEvent true
 				}
 
+				// The release of a Back that closed a menu (the controls can be gone by then): nothing else
+				if (isBack && !isDown && SystemClock.uptimeMillis() - state.backHandledAtMs < BACK_RELEASE_MS) {
+					return@onPreviewKeyEvent true
+				}
+
 				if (controlsVisible) {
 					if (isDown) lastInteraction = System.currentTimeMillis()
 					// Back closes the menu or the scenes, forgets the position being sought, otherwise
-					// hides the controls (it doesn't close the player)
+					// hides the controls (it never closes the player from here)
 					if (isBack) {
 						if (isDown) {
 							when {
-								menu != null -> menu = null
-								chaptersOpen -> chaptersOpen = false
+								menu != null -> {
+									menu = null
+									state.backHandledAtMs = SystemClock.uptimeMillis()
+								}
+								chaptersOpen -> {
+									chaptersOpen = false
+									state.backHandledAtMs = SystemClock.uptimeMillis()
+								}
 								scrubMs != null -> scrubMs = null
 								else -> controlsVisible = false
 							}

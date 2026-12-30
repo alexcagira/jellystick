@@ -621,7 +621,10 @@ Controles nuevos para películas, episodios y canales (los canales, ver *TV en d
   alineado a su derecha y tan alto como quepa (si no, con scroll), en vez de un diálogo en medio de la pantalla;
   el vídeo sigue a la vista. Audio: «English (EAC3 5.1 + Atmos)» con el título de la pista debajo;
   subtítulos: «English (SRT)» con CC / forzados / archivo aparte. ↑/↓ entre opciones, ←/→ no salen del panel,
-  ↓ en la última o Atrás cierran y devuelven el foco al botón.
+  ↓ en la última o Atrás cierran y devuelven el foco al botón. El menú abierto y las escenas están en
+  `ModernPlayerState`: si el Atrás llega al fragmento (su `OnBackPressedCallback`, que cerraría el
+  reproductor), `ModernPlayerOverlay.handleBack()` los cierra a ellos, y la suelta de un Atrás que ya cerró
+  un menú no hace nada más (600 ms).
 - **En pausa** (sin controles): "Estás viendo" con el logo, temporada y episodio, año, duración, valoración y
   sinopsis.
 - **☰ del mando: información de reproducción**. Abre (y cierra) un panel de cristal translúcido a la derecha, sin

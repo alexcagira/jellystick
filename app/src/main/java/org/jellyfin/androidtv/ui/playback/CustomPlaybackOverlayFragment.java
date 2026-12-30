@@ -432,6 +432,9 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private OnBackPressedCallback backPressedCallback = new OnBackPressedCallback(true) {
         @Override
         public void handleOnBackPressed() {
+            // Modern controls: Back closes a menu (audio, subtitles, quality...) or the scenes, not the player
+            if (modernOverlay != null && modernOverlay.handleBack()) return;
+
             if (mPopupPanelVisible) {
                 // back should just hide the popup panel
                 hidePopupPanel();
