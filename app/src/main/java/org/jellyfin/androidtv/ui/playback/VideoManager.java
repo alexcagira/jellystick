@@ -386,6 +386,13 @@ public class VideoManager {
         return isInitialized() && mExoPlayer.getDuration() > 0 ? mExoPlayer.getDuration() : mMetaDuration;
     }
 
+    /** Mime type of the video that plays ("video/avc"...), null without a player or video yet */
+    public @Nullable String getVideoMimeType() {
+        if (mExoPlayer == null) return null;
+        Format video = mExoPlayer.getVideoFormat();
+        return video != null ? video.sampleMimeType : null;
+    }
+
     /** What the player is doing with the current stream (stream info panel), null without a player */
     public @Nullable PlayerStats getPlayerStats() {
         if (mExoPlayer == null) return null;

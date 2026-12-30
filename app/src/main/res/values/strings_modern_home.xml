@@ -337,6 +337,7 @@
     <string name="browse_shuffle">Shuffle</string>
     <string name="browse_empty">Nothing here with these filters</string>
     <string name="browse_see_all">See all</string>
+    <string name="browse_show_more">Show More</string>
     <string name="search_browse_genre">Browse by Genre</string>
     <string name="search_browse_tag">Browse by Tag</string>
     <string name="library_latest_films">Latest Films</string>
@@ -386,6 +387,8 @@
     <string name="playback_fallback_dolby_vision">This Dolby Vision file doesn\'t play here: trying again as HDR10…</string>
     <string name="modern_player_mode_dolby_vision">Dolby Vision as HDR10</string>
     <string name="modern_player_mode_sdr">%1$s to SDR (converted by the server)</string>
+    <string name="modern_player_mode_av1_hevc">AV1 to HEVC (converted by the server)</string>
+    <string name="playback_av1_hevc_h264">The server sends H.264 (without HDR): turn on HEVC encoding in Dashboard → Playback → Transcoding</string>
     <string name="modern_player_anime4k">Anime4K</string>
     <string name="anime4k_off">Off</string>
     <string name="anime4k_sharp">Sharp upscaler (fast)</string>

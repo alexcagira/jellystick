@@ -337,6 +337,7 @@
     <string name="browse_shuffle">Al azar</string>
     <string name="browse_empty">No hay nada con estos filtros</string>
     <string name="browse_see_all">Ver todo</string>
+    <string name="browse_show_more">Ver más</string>
     <string name="search_browse_genre">Explorar por género</string>
     <string name="search_browse_tag">Explorar por etiqueta</string>
     <string name="library_latest_films">Últimas películas</string>
@@ -386,6 +387,8 @@
     <string name="playback_fallback_dolby_vision">Este archivo Dolby Vision no se reproduce aquí: reintentando como HDR10…</string>
     <string name="modern_player_mode_dolby_vision">Dolby Vision como HDR10</string>
     <string name="modern_player_mode_sdr">%1$s a SDR (lo convierte el servidor)</string>
+    <string name="modern_player_mode_av1_hevc">AV1 a HEVC (lo convierte el servidor)</string>
+    <string name="playback_av1_hevc_h264">El servidor lo envía en H.264 (sin HDR): activa la codificación HEVC en Panel de control → Reproducción → Transcodificación</string>
     <string name="modern_player_anime4k">Anime4K</string>
     <string name="anime4k_off">Desactivado</string>
     <string name="anime4k_sharp">Sharp upscaler (rápido)</string>

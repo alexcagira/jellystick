@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,10 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,12 +57,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
@@ -94,14 +100,15 @@ private val liveTimeFormatter: DateTimeFormatter get() = DateTimeFormatter.ofLoc
 /** Element focused when the controls appear */
 private enum class ControlsFocus { DEFAULT, SEEK_BAR }
 
-/** Menus opened from the buttons on the bottom right */
-internal enum class PlayerMenu { AUDIO, SUBTITLES, CHAPTERS, QUALITY, SPEED, SUBTITLE_OFFSET, PLAYBACK_MODE, ANIME4K }
+/** Menus opened from the buttons above the seek bar */
+internal enum class PlayerMenu { AUDIO, SUBTITLES, QUALITY, SPEED, SUBTITLE_OFFSET, PLAYBACK_MODE, ANIME4K }
 
 /**
  * Streaming style player controls:
  * - Hidden while playing. OK pauses, left/right seek, any other direction shows the controls.
- * - Controls: title and logo at the top, rewind/play/fast forward in the middle, seek bar with the
- *   chapters marked, previous/next and "Ends at" on the bottom left, menus on the bottom right.
+ * - Controls: title, logo and capsules (video, audio, subtitles) at the top; at the bottom the
+ *   buttons (previous/next and "Ends at" on the left, menus on the right) above the seek bar, and
+ *   the scenes under it with ↓. The menus open as small panels above their button.
  * - Paused without controls: "You're watching" with the episode information.
  * - "Skip intro" / "Skip credits" button during media segments.
  */
@@ -120,13 +127,17 @@ fun ModernPlayerScreen(
 	// Changes on every key press, restarts the auto hide timer
 	var lastInteraction by remember { mutableLongStateOf(0L) }
 	var menu by remember { mutableStateOf<PlayerMenu?>(null) }
+	// The button that opened the menu: the panel goes just above it
+	var menuAnchor by remember { mutableStateOf<Rect?>(null) }
+	// Scenes under the seek bar (↓ from it)
+	var chaptersOpen by remember { mutableStateOf(false) }
 	// Stream info panel (☰)
 	var infoVisible by remember { mutableStateOf(false) }
 	// Position being sought: only applied with OK
 	var scrubMs by remember { mutableStateOf<Long?>(null) }
 	val scrubbing = scrubMs != null
-	// Top of the seek bar on the screen: the subtitles go above it while the controls show
-	var seekBarTop by remember { mutableStateOf<Float?>(null) }
+	// Top of the controls at the bottom on the screen: the subtitles go above them while they show
+	var controlsTop by remember { mutableStateOf<Float?>(null) }
 
 	val skipTarget = state.skipTargetMs
 	val skipVisible = skipTarget != null &&
@@ -161,8 +172,16 @@ fun ModernPlayerScreen(
 	}
 
 	// Subtitles above the controls while they show, back down when they hide
-	LaunchedEffect(controlsVisible, seekBarTop) {
-		overlay.setControlsTop(if (controlsVisible) seekBarTop else null)
+	LaunchedEffect(controlsVisible, controlsTop) {
+		overlay.setControlsTop(if (controlsVisible) controlsTop else null)
+	}
+
+	// Hidden controls: no menu, no scenes
+	LaunchedEffect(controlsVisible) {
+		if (!controlsVisible) {
+			menu = null
+			chaptersOpen = false
+		}
 	}
 	DisposableEffect(Unit) {
 		// ☰ is for the stream info while the player shows (not the music stop)
@@ -234,12 +253,16 @@ fun ModernPlayerScreen(
 
 				if (controlsVisible) {
 					if (isDown) lastInteraction = System.currentTimeMillis()
-					// Back forgets the position being sought, otherwise hides the controls (it doesn't
-					// close the player)
+					// Back closes the menu or the scenes, forgets the position being sought, otherwise
+					// hides the controls (it doesn't close the player)
 					if (isBack) {
 						if (isDown) {
-							if (scrubMs != null) scrubMs = null
-							else controlsVisible = false
+							when {
+								menu != null -> menu = null
+								chaptersOpen -> chaptersOpen = false
+								scrubMs != null -> scrubMs = null
+								else -> controlsVisible = false
+							}
 						}
 						return@onPreviewKeyEvent true
 					}
@@ -340,9 +363,20 @@ fun ModernPlayerScreen(
 					lastInteraction = System.currentTimeMillis()
 				},
 				onCancelScrub = { scrubMs = null },
-				onSeekBarPositioned = { seekBarTop = it },
+				onControlsPositioned = { controlsTop = it },
 				onPlayPause = overlay::playPause,
-				onMenu = { menu = it },
+				menu = menu,
+				menuAnchor = menuAnchor,
+				onMenu = { opened, anchor ->
+					menuAnchor = anchor
+					menu = opened
+				},
+				onDismissMenu = {
+					menu = null
+					lastInteraction = System.currentTimeMillis()
+				},
+				chaptersOpen = chaptersOpen,
+				onChaptersOpenChange = { chaptersOpen = it },
 				skipVisible = skipVisible,
 				liveFocusRequester = liveFocusRequester,
 				onShowInfo = {
@@ -373,14 +407,6 @@ fun ModernPlayerScreen(
 		}
 	}
 
-	PlayerMenus(
-		overlay = overlay,
-		menu = menu,
-		onDismissRequest = {
-			menu = null
-			lastInteraction = System.currentTimeMillis()
-		},
-	)
 }
 
 // Controls
@@ -393,9 +419,14 @@ private fun PlayerControls(
 	onScrub: (KeyEvent, Boolean) -> Unit,
 	onCommitScrub: () -> Unit,
 	onCancelScrub: () -> Unit,
-	onSeekBarPositioned: (Float) -> Unit,
+	onControlsPositioned: (Float) -> Unit,
 	onPlayPause: () -> Unit,
-	onMenu: (PlayerMenu) -> Unit,
+	menu: PlayerMenu?,
+	menuAnchor: Rect?,
+	onMenu: (PlayerMenu, Rect?) -> Unit,
+	onDismissMenu: () -> Unit,
+	chaptersOpen: Boolean,
+	onChaptersOpenChange: (Boolean) -> Unit,
 	skipVisible: Boolean,
 	liveFocusRequester: FocusRequester,
 	onShowInfo: () -> Unit,
@@ -407,6 +438,49 @@ private fun PlayerControls(
 	val imageLoader = koinInject<ImageLoader>()
 	val live = state.live
 	val liveProgram = state.liveProgram
+	// Each menu button: its focus (back to it when its menu closes, ↑ from the bar) and where it is
+	val menuFocus = remember { PlayerMenu.entries.associateWith { FocusRequester() } }
+	val menuBounds = remember { mutableStateMapOf<PlayerMenu, Rect>() }
+	var lastButton by remember { mutableStateOf(PlayerMenu.AUDIO) }
+	val hasChapters = !live && !item?.chapters.isNullOrEmpty()
+
+	// A menu closed: the remote goes back to its button
+	var openedMenu by remember { mutableStateOf<PlayerMenu?>(null) }
+	LaunchedEffect(menu) {
+		if (menu != null) {
+			openedMenu = menu
+			return@LaunchedEffect
+		}
+		val closed = openedMenu ?: return@LaunchedEffect
+		openedMenu = null
+		awaitFrames(1)
+		menuFocus[closed]?.tryRequestFocus()
+	}
+
+	// The scenes closed (Back): back to the bar
+	var hadChapters by remember { mutableStateOf(false) }
+	LaunchedEffect(chaptersOpen) {
+		if (chaptersOpen) {
+			hadChapters = true
+		} else if (hadChapters) {
+			hadChapters = false
+			awaitFrames(1)
+			seekBarFocusRequester.tryRequestFocus()
+		}
+	}
+
+	@Composable
+	fun MenuButton(target: PlayerMenu, icon: Int, label: Int) {
+		PlayerIconButton(
+			icon = icon,
+			contentDescription = stringResource(label),
+			onClick = { onMenu(target, menuBounds[target]) },
+			modifier = Modifier
+				.focusRequester(menuFocus.getValue(target))
+				.onFocusChanged { if (it.isFocused) lastButton = target }
+				.onGloballyPositioned { menuBounds[target] = it.boundsInRoot() },
+		)
+	}
 
 	Box(modifier = Modifier.fillMaxSize()) {
 		// Readability gradients
@@ -414,18 +488,18 @@ private fun PlayerControls(
 			modifier = Modifier
 				.align(Alignment.TopCenter)
 				.fillMaxWidth()
-				.height(150.dp)
+				.height(170.dp)
 				.background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.8f), 1f to Color.Transparent))
 		)
 		Box(
 			modifier = Modifier
 				.align(Alignment.BottomCenter)
 				.fillMaxWidth()
-				.height(210.dp)
+				.height(if (chaptersOpen) 330.dp else 230.dp)
 				.background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f)))
 		)
 
-		// Top: back + title, logo underneath
+		// Top: back + title, logo and the capsules underneath
 		Column(
 			modifier = Modifier
 				.align(Alignment.TopStart)
@@ -496,14 +570,21 @@ private fun PlayerControls(
 					)
 				}
 			}
+
+			// What plays: "4K DoVi/HDR10+ HEVC Main 10", "English EAC3 5.1 + Atmos", "English SRT"
+			if (state.badges.isNotEmpty()) {
+				Spacer(Modifier.height(10.dp))
+				MediaCapsules(badges = state.badges, modifier = Modifier.padding(start = 8.dp))
+			}
 		}
 
-		// Bottom: seek bar and buttons
+		// Bottom: the buttons, the seek bar under them and the scenes under it (↓)
 		Column(
 			modifier = Modifier
 				.align(Alignment.BottomCenter)
 				.fillMaxWidth()
-				.padding(start = 40.dp, end = 40.dp, bottom = 20.dp),
+				.padding(start = 40.dp, end = 40.dp, bottom = 16.dp)
+				.onGloballyPositioned { onControlsPositioned(it.boundsInWindow().top) },
 		) {
 			if (skipVisible) {
 				SkipSegmentButton(
@@ -516,21 +597,10 @@ private fun PlayerControls(
 				)
 			}
 
-			SeekBarRow(
-				state = state,
-				scrubMs = scrubMs,
-				focusRequester = seekBarFocusRequester,
-				onScrub = onScrub,
-				onCommit = onCommitScrub,
-				onCancel = onCancelScrub,
-				onPositioned = onSeekBarPositioned,
-				onPlayPause = onPlayPause,
-			)
-
-			Spacer(Modifier.height(8.dp))
-
 			Row(
-				modifier = Modifier.fillMaxWidth(),
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(start = 76.dp, end = 76.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				if (state.hasPrevious) {
@@ -596,57 +666,71 @@ private fun PlayerControls(
 							onClick = onShowInfo,
 						)
 					}
-					PlayerIconButton(
-						icon = R.drawable.ic_select_audio,
-						contentDescription = stringResource(R.string.modern_player_audio),
-						onClick = { onMenu(PlayerMenu.AUDIO) },
-					)
-					PlayerIconButton(
-						icon = R.drawable.ic_select_subtitle,
-						contentDescription = stringResource(R.string.modern_player_subtitles),
-						onClick = { onMenu(PlayerMenu.SUBTITLES) },
-					)
-					if (!item?.chapters.isNullOrEmpty()) {
-						PlayerIconButton(
-							icon = R.drawable.ic_select_chapter,
-							contentDescription = stringResource(R.string.modern_player_chapters),
-							onClick = { onMenu(PlayerMenu.CHAPTERS) },
-						)
-					}
-					PlayerIconButton(
-						icon = R.drawable.ic_select_quality,
-						contentDescription = stringResource(R.string.modern_player_quality),
-						onClick = { onMenu(PlayerMenu.QUALITY) },
-					)
+					MenuButton(PlayerMenu.SUBTITLES, R.drawable.ic_select_subtitle, R.string.modern_player_subtitles)
+					MenuButton(PlayerMenu.AUDIO, R.drawable.ic_select_audio, R.string.modern_player_audio)
+					MenuButton(PlayerMenu.QUALITY, R.drawable.ic_select_quality, R.string.modern_player_quality)
 					// Direct play, remux or transcoding: for files that don't play well as they are
-					PlayerIconButton(
-						icon = R.drawable.ic_playback_mode,
-						contentDescription = stringResource(R.string.modern_player_playback_mode),
-						onClick = { onMenu(PlayerMenu.PLAYBACK_MODE) },
-					)
+					MenuButton(PlayerMenu.PLAYBACK_MODE, R.drawable.ic_playback_mode, R.string.modern_player_playback_mode)
 					// A channel plays at its own pace
-					if (!live) {
-						PlayerIconButton(
-							icon = R.drawable.ic_playback_speed,
-							contentDescription = stringResource(R.string.modern_player_speed),
-							onClick = { onMenu(PlayerMenu.SPEED) },
-						)
-					}
-					PlayerIconButton(
-						icon = R.drawable.ic_subtitle_offset,
-						contentDescription = stringResource(R.string.modern_player_subtitle_offset),
-						onClick = { onMenu(PlayerMenu.SUBTITLE_OFFSET) },
-					)
+					if (!live) MenuButton(PlayerMenu.SPEED, R.drawable.ic_playback_speed, R.string.modern_player_speed)
+					MenuButton(PlayerMenu.SUBTITLE_OFFSET, R.drawable.ic_subtitle_offset, R.string.modern_player_subtitle_offset)
 					// Anime4K: the upscaling shaders for anime
-					if (!live) {
-						PlayerIconButton(
-							icon = R.drawable.ic_anime4k,
-							contentDescription = stringResource(R.string.modern_player_anime4k),
-							onClick = { onMenu(PlayerMenu.ANIME4K) },
-						)
-					}
+					if (!live) MenuButton(PlayerMenu.ANIME4K, R.drawable.ic_anime4k, R.string.modern_player_anime4k)
 				}
 			}
+
+			Spacer(Modifier.height(10.dp))
+
+			SeekBarRow(
+				state = state,
+				scrubMs = scrubMs,
+				focusRequester = seekBarFocusRequester,
+				// ↑: the button used last (the first menu at the start)
+				upFocusRequester = menuFocus.getValue(if (live && lastButton == PlayerMenu.SPEED) PlayerMenu.AUDIO else lastButton),
+				onScrub = onScrub,
+				onCommit = onCommitScrub,
+				onCancel = onCancelScrub,
+				onPlayPause = onPlayPause,
+				// ↓: the scenes; back on the bar they close
+				onDown = if (hasChapters) ({ onChaptersOpenChange(true) }) else null,
+				onFocused = { if (chaptersOpen) onChaptersOpenChange(false) },
+			)
+
+			if (hasChapters) ChaptersRow(overlay = overlay, open = chaptersOpen)
+		}
+
+		// The menu of a button, above it
+		PlayerMenus(
+			overlay = overlay,
+			menu = menu,
+			anchor = menu?.let { menuBounds[it] } ?: menuAnchor,
+			onDismissRequest = onDismissMenu,
+		)
+	}
+}
+
+/**
+ * Small outlined capsules with what plays, like Plex.
+ */
+@Composable
+private fun MediaCapsules(badges: List<String>, modifier: Modifier = Modifier) {
+	Row(
+		modifier = modifier,
+		horizontalArrangement = Arrangement.spacedBy(6.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		badges.forEach { badge ->
+			Text(
+				text = badge,
+				color = Color.White.copy(alpha = 0.9f),
+				fontSize = 11.sp,
+				fontWeight = FontWeight.SemiBold,
+				maxLines = 1,
+				modifier = Modifier
+					.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+					.border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+					.padding(horizontal = 7.dp, vertical = 3.dp),
+			)
 		}
 	}
 }
@@ -674,11 +758,13 @@ private fun SeekBarRow(
 	state: ModernPlayerState,
 	scrubMs: Long?,
 	focusRequester: FocusRequester,
+	upFocusRequester: FocusRequester,
 	onScrub: (KeyEvent, Boolean) -> Unit,
 	onCommit: () -> Unit,
 	onCancel: () -> Unit,
-	onPositioned: (Float) -> Unit,
 	onPlayPause: () -> Unit,
+	onDown: (() -> Unit)?,
+	onFocused: () -> Unit,
 ) {
 	val shownPosition = scrubMs ?: state.positionMs
 	val duration = state.durationMs.coerceAtLeast(1)
@@ -697,24 +783,9 @@ private fun SeekBarRow(
 		val containerWidth = maxWidth
 		val fraction = (shownPosition.toFloat() / duration).coerceIn(0f, 1f)
 
-		Column {
-			// Thumbnail of the position being sought
-			if (scrubMs != null) {
-				val x = (barStart + barWidth * fraction - previewWidth / 2).coerceIn(0.dp, containerWidth - previewWidth)
-				SeekPreview(
-					item = state.item,
-					mediaSourceId = state.mediaSourceId,
-					positionMs = scrubMs,
-					modifier = Modifier
-						.offset(x = x)
-						.padding(bottom = 10.dp)
-						.width(previewWidth),
-				)
-			}
-
+		Box {
 			Row(
 				verticalAlignment = Alignment.CenterVertically,
-				modifier = Modifier.onGloballyPositioned { onPositioned(it.boundsInWindow().top) },
 			) {
 				Text(
 					// Live TV: when the programme started
@@ -733,10 +804,13 @@ private fun SeekBarRow(
 					seeking = scrubMs != null,
 					enabled = state.canSeek,
 					focusRequester = focusRequester,
+					upFocusRequester = upFocusRequester,
 					onScrub = onScrub,
 					onCommit = onCommit,
 					onCancel = onCancel,
 					onPlayPause = onPlayPause,
+					onDown = onDown,
+					onFocused = onFocused,
 					modifier = Modifier.width(barWidth),
 				)
 				Spacer(Modifier.width(12.dp))
@@ -751,7 +825,29 @@ private fun SeekBarRow(
 					modifier = Modifier.width(timeWidth),
 				)
 			}
+
+			// Thumbnail of the position being sought, over the buttons (it takes no room)
+			if (scrubMs != null) {
+				val x = (barStart + barWidth * fraction - previewWidth / 2).coerceIn(0.dp, containerWidth - previewWidth)
+				SeekPreview(
+					item = state.item,
+					mediaSourceId = state.mediaSourceId,
+					positionMs = scrubMs,
+					modifier = Modifier
+						.offset(x = x)
+						.above(gap = 8.dp)
+						.width(previewWidth),
+				)
+			}
 		}
+	}
+}
+
+/** Drawn above where it is laid out, without taking any room there */
+private fun Modifier.above(gap: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+	val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+	layout(placeable.width, 0) {
+		placeable.place(0, -placeable.height - gap.roundToPx())
 	}
 }
 
@@ -765,10 +861,13 @@ private fun SeekBar(
 	seeking: Boolean,
 	enabled: Boolean,
 	focusRequester: FocusRequester,
+	upFocusRequester: FocusRequester,
 	onScrub: (KeyEvent, Boolean) -> Unit,
 	onCommit: () -> Unit,
 	onCancel: () -> Unit,
 	onPlayPause: () -> Unit,
+	onDown: (() -> Unit)?,
+	onFocused: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
@@ -781,11 +880,15 @@ private fun SeekBar(
 		modifier = modifier
 			.height(24.dp)
 			.focusRequester(focusRequester)
+			// ↑: the buttons above, from the one used last
+			.focusProperties { up = upFocusRequester }
 			// Leaving the seek bar (the buttons) forgets the position being sought. Not the first
 			// event, when it appears unfocused
 			.onFocusChanged {
-				if (it.isFocused) hadFocus = true
-				else if (hadFocus) {
+				if (it.isFocused) {
+					hadFocus = true
+					onFocused()
+				} else if (hadFocus) {
 					hadFocus = false
 					if (seeking) onCancel()
 				}
@@ -797,6 +900,15 @@ private fun SeekBar(
 						if (event.type == KeyEventType.KeyDown) onScrub(event, event.key == Key.DirectionRight)
 						true
 					}
+
+					// ↓ shows the scenes under the bar
+					Key.DirectionDown -> if (onDown != null) {
+						if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+							if (seeking) onCancel()
+							onDown()
+						}
+						true
+					} else false
 
 					// OK applies the position being sought, otherwise plays/pauses
 					Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {

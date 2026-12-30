@@ -325,7 +325,11 @@ class ModernLibraryRepository(
 		).content.items
 		// Opening a movie shows its page, it doesn't start playing
 		val cards = homeRepository.landscapeCards(items, withBadges = true).map { it.copy(playOnClick = false, progress = null, remainingMinutes = null) }
-		return section("latest_films", context.getString(R.string.library_latest_films), CardStyle.LANDSCAPE, cards)
+		val title = context.getString(R.string.library_latest_films)
+		return section(
+			"latest_films", title, CardStyle.LANDSCAPE, cards,
+			seeAll = BrowseFilter(title = title, libraryId = libraryId, kind = LibraryKind.MOVIES, sort = BrowseSort.RELEASE_DATE, released = true),
+		)
 	}
 
 	/** The episodes released (aired) last, up to today, not the ones added last; one per series */
@@ -349,7 +353,11 @@ class ModernLibraryRepository(
 			.take(SECTION_LIMIT)
 		// Opening an episode shows its page, it doesn't start playing
 		val cards = homeRepository.landscapeCards(items, withBadges = true).map { it.copy(playOnClick = false, progress = null, remainingMinutes = null) }
-		return section("latest_episodes", context.getString(R.string.library_latest_episodes), CardStyle.LANDSCAPE, cards)
+		val title = context.getString(R.string.library_latest_episodes)
+		return section(
+			"latest_episodes", title, CardStyle.LANDSCAPE, cards,
+			seeAll = BrowseFilter(title = title, libraryId = libraryId, episodes = true, sort = BrowseSort.RELEASE_DATE, released = true),
+		)
 	}
 
 	private suspend fun recentlyAdded(libraryId: UUID, kind: LibraryKind): LibrarySection? {

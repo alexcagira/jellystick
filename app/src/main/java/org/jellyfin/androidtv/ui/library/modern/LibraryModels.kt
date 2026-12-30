@@ -73,9 +73,14 @@ data class BrowseFilter(
 	val audioLanguage: String? = null,
 	val played: PlayedFilter = PlayedFilter.ALL,
 	val sort: BrowseSort = BrowseSort.NAME,
+	/** Episodes instead of movies and shows ("Latest Episodes" › Show more) */
+	val episodes: Boolean = false,
+	/** Only what came out already, up to today (the "Latest" rows › Show more) */
+	val released: Boolean = false,
 ) {
 	val itemTypes: Set<BaseItemKind>
 		get() = when {
+			episodes -> setOf(BaseItemKind.EPISODE)
 			collections -> setOf(BaseItemKind.BOX_SET)
 			kind != null -> setOf(kind.itemType)
 			else -> setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)

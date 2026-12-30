@@ -156,6 +156,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private boolean dolbyVisionFallback = false;
     /** HDR to SDR on the server, chosen in the player menu for the current item */
     private boolean sdrFallback = false;
+    // The hint that the server sends H.264 instead of HEVC (AV1 to HEVC), once per player
+    private boolean av1HevcHintShown = false;
     private static final int MAX_PLAYBACK_RETRIES = 4;
 
     private Display.Mode[] mDisplayModes;
@@ -424,6 +426,31 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         refreshStream();
     }
 
+    private boolean av1ToHevcFor(BaseItemDto item) {
+        return playbackFallback.getValue().rememberedAv1ToHevc(item);
+    }
+
+    /** For the player menu: the video is AV1 */
+    public boolean isAv1Video() {
+        return PlaybackFallback.isAv1(getCurrentMediaSource());
+    }
+
+    /** For the player menu: the server converts the AV1 of the current video to HEVC */
+    public boolean isAv1ToHevc() {
+        return av1ToHevcFor(getCurrentlyPlayingItem());
+    }
+
+    /**
+     * From the player menu: AV1 to HEVC on the server for this series (on/off, with the other
+     * modes), and play it again
+     */
+    public void setAv1ToHevc(boolean enabled) {
+        playbackFallback.getValue().rememberAv1ToHevc(getCurrentlyPlayingItem(), enabled);
+        av1HevcHintShown = false;
+        playbackRetries = 0;
+        refreshStream();
+    }
+
     /** Level of the current item: the one reached after errors, or the one kept for its series */
     private int currentFallbackLevel() {
         return Math.max(fallbackLevel, playbackFallback.getValue().rememberedLevel(getCurrentlyPlayingItem()));
@@ -446,6 +473,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (level == PlaybackFallback.DIRECT) {
             dolbyVisionFallback = false;
             playbackFallback.getValue().rememberDolbyVision(getCurrentlyPlayingItem(), false);
+            playbackFallback.getValue().rememberAv1ToHevc(getCurrentlyPlayingItem(), false);
         }
         playbackRetries = 0;
         refreshStream();
@@ -798,6 +826,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 // At the quality chosen in the player (not the original one of a remux)
                 PlaybackFallback.applySdr(internalOptions, internalProfile.getMaxStreamingBitrate());
                 Timber.i("HDR to SDR on the server for %s", item.getName());
+            }
+            // AV1 that the Fire TV decodes with broken blocks: HEVC from the server (player menu,
+            // per series), unless the last level asks for H.264 already
+            if (av1ToHevcFor(item) && level < PlaybackFallback.TRANSCODE_ALL
+                    && (PlaybackFallback.isAv1(currentMediaSource) || PlaybackFallback.isAv1Item(item))) {
+                PlaybackFallback.applyAv1ToHevc(internalOptions);
+                Timber.i("AV1 to HEVC on the server for %s", item.getName());
             }
             // Read by the player when it picks the decoders of this stream
             PlaybackFallback.setDecodeDolbyVisionAsHdr10(dolbyVisionAsHdr10For(item));
@@ -1591,10 +1626,26 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 eligibleAudioTrack = getCurrentMediaSource().getDefaultAudioStreamIndex();
             }
             rememberedAudioIndex = null;
+            maybeShowAv1HevcHint();
             // From now on the player keeps what is on (restarts, quality changes)
             if (!isLiveTv && getCurrentlyPlayingItem() != null) tracksRestoredFor = getCurrentlyPlayingItem().getId();
             switchAudioStream(eligibleAudioTrack);
         }
+    }
+
+    /**
+     * AV1 to HEVC is on but the server sends H.264 (and the HDR is lost): HEVC encoding is off in
+     * the server's transcoding settings. Said once per player
+     */
+    private void maybeShowAv1HevcHint() {
+        if (av1HevcHintShown || isLiveTv || mFragment == null || !hasInitializedVideoManager()) return;
+        if (!isTranscoding() || !av1ToHevcFor(getCurrentlyPlayingItem()) || !isAv1Video()) return;
+        // H.264 asked for on purpose (last level of the playback mode)
+        if (currentFallbackLevel() >= PlaybackFallback.TRANSCODE_ALL) return;
+        // The format of the video that arrives (the media source describes the file)
+        if (!"video/avc".equals(mVideoManager.getVideoMimeType())) return;
+        av1HevcHintShown = true;
+        Utils.showToast(mFragment.getContext(), mFragment.getString(R.string.playback_av1_hevc_h264));
     }
 
     @Override

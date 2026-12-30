@@ -195,7 +195,12 @@ class RewriteMediaManager(
 	}
 
 	override fun prevAudioItem(): Int {
-		runBlocking { playbackManager.queue.previous() }
+		runBlocking {
+			// The song played before; without one (the queue started here), the one before in the queue
+			playbackManager.queue.previous() ?: (playbackManager.queue.entryIndex.value - 1)
+				.takeIf { it >= 0 }
+				?.let { playbackManager.queue.setIndex(it) }
+		}
 		notifyListeners { onQueueStatusChanged(hasAudioQueueItems()) }
 
 		return playbackManager.queue.entryIndex.value

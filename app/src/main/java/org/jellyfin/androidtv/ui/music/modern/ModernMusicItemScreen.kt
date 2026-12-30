@@ -116,6 +116,9 @@ fun ModernMusicItemScreen(
 	var initialFocusDone by remember { mutableStateOf(false) }
 	var menuTrack by remember { mutableStateOf<Pair<Int, BaseItemDto>?>(null) }
 	var lastMenuTrack by remember { mutableStateOf<Pair<Int, BaseItemDto>?>(null) }
+	// Hold OK on an album of an artist: its menu
+	var menuCard by remember { mutableStateOf<MusicCard?>(null) }
+	var lastMenuCard by remember { mutableStateOf<MusicCard?>(null) }
 	var playlistItems by remember { mutableStateOf<List<UUID>?>(null) }
 	val backgroundState = remember { mutableStateOf<String?>(null) }
 	// Albums per line in the artist and genre grids
@@ -230,7 +233,13 @@ fun ModernMusicItemScreen(
 											card.backgroundUrl?.let { backgroundState.value = it }
 										},
 										onClick = { card.item?.let { open(it.id) } },
-										onLongClick = { card.item?.let { open(it.id) } },
+										// Hold OK: the album menu (play, shuffle, radio, queue...)
+										onLongClick = {
+											if (card.hasMenu) {
+												lastMenuCard = card
+												menuCard = card
+											} else card.item?.let { open(it.id) }
+										},
 										onPlay = { card.item?.let { playbackHelper.retrieveAndPlay(it.id, false, context) } },
 									)
 								}
@@ -357,6 +366,35 @@ fun ModernMusicItemScreen(
 			visible = playlistItems != null,
 			itemIds = playlistItems.orEmpty(),
 			onDismissRequest = { playlistItems = null },
+		)
+
+		// Hold OK on an album of the artist
+		MusicCardMenu(
+			visible = menuCard != null,
+			card = lastMenuCard,
+			actions = MusicCardActions(
+				play = { item -> playbackHelper.retrieveAndPlay(item.id, false, context) },
+				shuffle = { item -> playbackHelper.retrieveAndPlay(item.id, true, context) },
+				radio = { item ->
+					scope.launch {
+						val tracks = viewModel.stationTracks(StationSource(albumId = item.id))
+						if (tracks.isNotEmpty()) playbackLauncher.launch(context, tracks)
+					}
+				},
+				addToQueue = { item ->
+					scope.launch {
+						val tracks = viewModel.tracksOf(item)
+						if (tracks.isNotEmpty()) {
+							mediaManager.addToAudioQueue(tracks)
+							Toast.makeText(context, R.string.music_added_to_queue, Toast.LENGTH_SHORT).show()
+						}
+					}
+				},
+				isFavorite = { item -> viewModel.isSongFavorite(item, favouriteChanges) },
+				toggleFavorite = viewModel::toggleSongFavorite,
+				open = ::open,
+			),
+			onDismissRequest = { menuCard = null },
 		)
 	}
 }

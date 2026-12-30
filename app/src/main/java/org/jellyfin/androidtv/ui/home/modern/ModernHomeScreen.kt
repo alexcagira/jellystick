@@ -68,6 +68,10 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.CircularProgressIndicator
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.library.modern.BrowseFilter
+import org.jellyfin.androidtv.ui.library.modern.BrowseSort
+import org.jellyfin.androidtv.ui.library.modern.LibraryKind
+import org.jellyfin.androidtv.ui.library.modern.libraryKind
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.util.PlaybackHelper
@@ -307,6 +311,9 @@ fun ModernHomeScreen(
 						onCardFocused = { card ->
 							viewModel.lastFocus = HomeFocusPosition(section.type, card.key)
 						},
+						onShowMore = section.type.showMoreFilter(sectionTitle(section.type), state.libraries)?.let { filter ->
+							{ navigationRepository.navigate(Destinations.modernBrowse(filter)) }
+						},
 						modifier = Modifier
 							.padding(top = ModernHomeDimens.SectionSpacing)
 							.onFocusChanged { focusState ->
@@ -429,6 +436,7 @@ internal fun HomeSectionRow(
 	onCardPlay: (HomeCard) -> Unit,
 	onCardFocused: (HomeCard) -> Unit,
 	modifier: Modifier = Modifier,
+	onShowMore: (() -> Unit)? = null,
 ) = CardRow(
 	style = section.style,
 	cards = section.cards,
@@ -440,7 +448,29 @@ internal fun HomeSectionRow(
 	onCardPlay = onCardPlay,
 	onCardFocused = onCardFocused,
 	modifier = modifier,
+	onSeeAll = onShowMore,
+	seeAllLabel = R.string.browse_show_more,
 )
+
+/**
+ * "Show more" of the latest and recently added rows: the whole list in the browse grid, in the
+ * same order (page by page, so it opens at once). Null for the other rows.
+ */
+internal fun HomeSectionType.showMoreFilter(title: String, libraries: List<BaseItemDto>): BrowseFilter? {
+	// The library of that kind when there is only one in the bar (hidden ones stay out), else all
+	fun libraryOf(kind: LibraryKind): UUID? = libraries.filter { it.libraryKind == kind }.singleOrNull()?.id
+	return when (this) {
+		HomeSectionType.LATEST_EPISODES -> BrowseFilter(
+			title = title, libraryId = libraryOf(LibraryKind.SHOWS), episodes = true, sort = BrowseSort.RELEASE_DATE, released = true,
+		)
+		HomeSectionType.LATEST_FILMS -> BrowseFilter(
+			title = title, libraryId = libraryOf(LibraryKind.MOVIES), kind = LibraryKind.MOVIES, sort = BrowseSort.RELEASE_DATE, released = true,
+		)
+		HomeSectionType.RECENT_MOVIES -> BrowseFilter(title = title, libraryId = libraryOf(LibraryKind.MOVIES), kind = LibraryKind.MOVIES, sort = BrowseSort.DATE_ADDED)
+		HomeSectionType.RECENT_SHOWS -> BrowseFilter(title = title, libraryId = libraryOf(LibraryKind.SHOWS), kind = LibraryKind.SHOWS, sort = BrowseSort.DATE_ADDED)
+		else -> null
+	}
+}
 
 /**
  * A titled horizontal row of cards, with a "See all" card at the end when [onSeeAll] is set.
@@ -458,6 +488,8 @@ internal fun CardRow(
 	onCardFocused: (HomeCard) -> Unit,
 	modifier: Modifier = Modifier,
 	onSeeAll: (() -> Unit)? = null,
+	/** Text of the last card ("See all" by default, "Show more" on the latest rows) */
+	seeAllLabel: Int = R.string.browse_see_all,
 ) {
 	val density = LocalDensity.current
 	val bringIntoViewSpec = remember(density) {
@@ -528,7 +560,7 @@ internal fun CardRow(
 
 				if (onSeeAll != null) {
 					item(key = "see_all") {
-						SeeAllCard(landscape = style == CardStyle.LANDSCAPE, onClick = onSeeAll, modifier = focusMemory.child("see_all"))
+						SeeAllCard(landscape = style == CardStyle.LANDSCAPE, onClick = onSeeAll, label = seeAllLabel, modifier = focusMemory.child("see_all"))
 					}
 				}
 			}
@@ -604,6 +636,7 @@ internal fun SeeAllCard(
 	landscape: Boolean,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
+	label: Int = R.string.browse_see_all,
 ) {
 	FocusableCardSurface(
 		onClick = onClick,
@@ -629,7 +662,7 @@ internal fun SeeAllCard(
 			)
 			Spacer(Modifier.height(8.dp))
 			Text(
-				text = stringResource(R.string.browse_see_all),
+				text = stringResource(label),
 				color = if (focused) Color.Black else ModernHomeColors.TextPrimary,
 				fontSize = 13.sp,
 				fontWeight = FontWeight.Bold,

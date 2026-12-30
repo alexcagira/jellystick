@@ -98,6 +98,12 @@ class ModernMusicItemViewModel(
 		}
 	}
 
+	/** Songs of an album (hold OK › Add to queue) */
+	suspend fun tracksOf(item: BaseItemDto): List<BaseItemDto> =
+		runCatching { musicRepository.tracksOf(item) }
+			.onFailure { Timber.w(it, "Unable to load the songs of ${item.id}") }
+			.getOrDefault(emptyList())
+
 	suspend fun stationTracks(source: StationSource): List<BaseItemDto> =
 		runCatching { musicRepository.stationTracks(source) }
 			.onFailure { Timber.w(it, "Unable to start the radio") }

@@ -17,6 +17,9 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.UUID
 
 /**
@@ -159,6 +162,9 @@ class LibraryBrowseRepository(
 				else -> null
 			},
 			isFavorite = if (played == PlayedFilter.FAVORITES) true else null,
+			// Episodes the server only knows of (not in the library) stay out
+			isMissing = if (episodes) false else null,
+			maxPremiereDate = if (released) LocalDateTime.now() else null,
 			sortBy = sortBy,
 			sortOrder = sortBy.map { order },
 			fields = CARD_FIELDS,
@@ -170,6 +176,8 @@ class LibraryBrowseRepository(
 	}
 
 	private fun card(item: BaseItemDto): BrowseCard {
+		// Episodes: the series, with the episode and when it aired underneath
+		if (item.type == BaseItemKind.EPISODE) return episodeCard(item)
 		val endYear = item.endDate?.year
 		val year = item.productionYear
 		val subtitle = when {
@@ -182,6 +190,22 @@ class LibraryBrowseRepository(
 			subtitle = subtitle,
 			imageUrl = item.posterImage()?.getUrl(api, maxWidth = POSTER_WIDTH),
 			// Movies have their own media streams; series get theirs afterwards from an episode
+			quality = MediaBadges.quality(item),
+			languages = MediaBadges.audioLanguages(item),
+		)
+	}
+
+	private fun episodeCard(item: BaseItemDto): BrowseCard {
+		val number = listOfNotNull(
+			item.parentIndexNumber?.let { "S$it" },
+			item.indexNumber?.let { "E$it" },
+		).joinToString(":")
+		val aired = item.premiereDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+		return BrowseCard(
+			item = item,
+			title = item.seriesName ?: item.name.orEmpty(),
+			subtitle = listOf(number, aired.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { item.name },
+			imageUrl = item.posterImage()?.getUrl(api, maxWidth = POSTER_WIDTH),
 			quality = MediaBadges.quality(item),
 			languages = MediaBadges.audioLanguages(item),
 		)

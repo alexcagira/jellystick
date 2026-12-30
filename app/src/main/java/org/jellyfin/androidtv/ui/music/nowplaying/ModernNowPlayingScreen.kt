@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ import org.jellyfin.androidtv.ui.music.modern.formatDuration
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.music.MusicStopper
+import org.jellyfin.androidtv.ui.music.MusicSkipKeys
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.player.base.PlayerSeekbar
 import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
@@ -214,6 +216,12 @@ fun ModernNowPlayingScreen() {
 	LaunchedEffect(Unit) {
 		awaitFrames(2)
 		playFocusRequester.tryRequestFocus()
+	}
+
+	// ⏪ / ⏩ are this screen's here (one press: the previous / next song), not MusicSkipKeys'
+	DisposableEffect(Unit) {
+		MusicSkipKeys.nowPlayingShowing = true
+		onDispose { MusicSkipKeys.nowPlayingShowing = false }
 	}
 
 	Box(

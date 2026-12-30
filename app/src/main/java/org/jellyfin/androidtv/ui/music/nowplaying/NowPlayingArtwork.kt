@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.music.nowplaying
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jellyfin.androidtv.ui.music.MusicSkipKeys
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.util.apiclient.JellyfinImage
 import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
@@ -94,14 +96,24 @@ internal fun KeyEvent.songSkip(): Int? = when (key) {
 	else -> null
 }
 
+private var lastSongSkip = 0
+private var lastSongSkipTime = 0L
+
 /**
  * Next or previous song with the ⏪ / ⏩ (and ⏮ / ⏭) keys. Returns true when the key was one of them.
- * Only the first press counts, holding the key does not skip several songs.
+ * Only the first press counts: holding the key, or pressing it twice quickly (what skips a song in
+ * the rest of the app, MusicSkipKeys), skips one song.
  */
 internal fun MediaManager.handleSongSkip(event: KeyEvent): Boolean {
 	val skip = event.songSkip() ?: return false
 	if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-		if (skip > 0) nextAudioItem() else prevAudioItem()
+		val now = SystemClock.uptimeMillis()
+		val second = skip == lastSongSkip && now - lastSongSkipTime <= MusicSkipKeys.DOUBLE_PRESS_MS
+		lastSongSkip = if (second) 0 else skip
+		lastSongSkipTime = now
+		if (!second) {
+			if (skip > 0) nextAudioItem() else prevAudioItem()
+		}
 	}
 	return true
 }

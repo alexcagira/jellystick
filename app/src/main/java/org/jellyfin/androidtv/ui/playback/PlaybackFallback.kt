@@ -12,6 +12,7 @@ import org.jellyfin.sdk.model.api.CodecType
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.DlnaProfileType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.ProfileCondition
 import org.jellyfin.sdk.model.api.ProfileConditionType
@@ -84,6 +85,32 @@ class PlaybackFallback(context: Context) {
 			item?.mediaSources.orEmpty().any(::isHdr) || item?.mediaStreams.orEmpty().any { stream ->
 				stream.type == MediaStreamType.VIDEO && stream.videoRangeType in HDR_RANGE_TYPES
 			}
+
+		/** The video of [source] is AV1 */
+		@JvmStatic
+		fun isAv1(source: MediaSourceInfo?): Boolean = source?.mediaStreams.orEmpty().any(::isAv1Stream)
+
+		/** The video of [item] is AV1, when its media sources aren't known yet */
+		@JvmStatic
+		fun isAv1Item(item: BaseItemDto?): Boolean =
+			item?.mediaSources.orEmpty().any(::isAv1) || item?.mediaStreams.orEmpty().any(::isAv1Stream)
+
+		private fun isAv1Stream(stream: MediaStream) =
+			stream.type == MediaStreamType.VIDEO && stream.codec.equals(Codec.Video.AV1, ignoreCase = true)
+
+		/**
+		 * AV1 converted by the server: the Fire TV 4K Max decodes some AV1 files (often re-encodes)
+		 * with broken blocks, green and pink areas and smears until the next key frame, while a
+		 * computer or a phone plays them fine. Only the video is converted, to HEVC (the device's
+		 * transcoding codecs: H.264 when the server doesn't encode HEVC), at the same size, keeping
+		 * HDR10 when the server can, and at the quality chosen in the player; the audio is still
+		 * copied when it can be.
+		 */
+		@JvmStatic
+		fun applyAv1ToHevc(options: VideoOptions) {
+			options.enableDirectPlay = false
+			options.allowVideoStreamCopy = false
+		}
 
 		/** The HDR of [source] by its name ("HLG", "HDR10"...), for the player menu */
 		@JvmStatic
@@ -190,6 +217,17 @@ class PlaybackFallback(context: Context) {
 		}
 	}
 
+	/** AV1 to HEVC on the server was chosen for the series of [item] */
+	fun rememberedAv1ToHevc(item: BaseItemDto?): Boolean =
+		item != null && preferences.getBoolean(AV1_PREFIX + key(item), false)
+
+	fun rememberAv1ToHevc(item: BaseItemDto?, enabled: Boolean) {
+		if (item == null) return
+		preferences.edit {
+			if (enabled) putBoolean(AV1_PREFIX + key(item), true) else remove(AV1_PREFIX + key(item))
+		}
+	}
+
 	/** What the server is asked for at [level] (after the device profile is set) */
 	fun apply(options: VideoOptions, level: Int) {
 		if (level >= REMUX) options.enableDirectPlay = false
@@ -251,6 +289,7 @@ class PlaybackFallback(context: Context) {
 
 private const val DOLBY_VISION_PREFIX = "dv:"
 private const val SDR_PREFIX = "sdr:"
+private const val AV1_PREFIX = "av1:"
 /** Enough for any file (a 4K Blu-ray remux peaks around 130 Mbit/s) */
 private const val ORIGINAL_QUALITY_BITRATE = 200_000_000
 private const val KEY_VERSION = "_version"

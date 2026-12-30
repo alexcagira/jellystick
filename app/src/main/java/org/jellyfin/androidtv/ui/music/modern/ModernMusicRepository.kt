@@ -201,15 +201,61 @@ class ModernMusicRepository(
 		}
 	}
 
-	/** Tracks of a station (instant mix) */
+	/**
+	 * Tracks of a station (instant mix). The radio of an artist (and of an album: its artists) has
+	 * songs of that artist all along, one of every [ARTIST_EVERY] starting with one: the server's mix
+	 * alone often had none of them.
+	 */
 	suspend fun stationTracks(source: StationSource): List<BaseItemDto> = withContext(Dispatchers.IO) {
 		when {
 			source.genreId != null -> api.instantMixApi.getInstantMixFromMusicGenreById(id = source.genreId, limit = STATION_TRACKS).content.items
-			source.artistId != null -> api.instantMixApi.getInstantMixFromArtists(itemId = source.artistId, limit = STATION_TRACKS).content.items
-			source.albumId != null -> api.instantMixApi.getInstantMixFromAlbum(itemId = source.albumId, limit = STATION_TRACKS).content.items
+			source.artistId != null -> coroutineScope {
+				val mix = async { safe("artist mix") { api.instantMixApi.getInstantMixFromArtists(itemId = source.artistId, limit = STATION_TRACKS).content.items }.orEmpty() }
+				val own = async { artistSongs(setOf(source.artistId)) }
+				blendStation(own.await(), mix.await(), STATION_TRACKS, ARTIST_EVERY)
+			}
+			source.albumId != null -> coroutineScope {
+				val mix = async { safe("album mix") { api.instantMixApi.getInstantMixFromAlbum(itemId = source.albumId, limit = STATION_TRACKS).content.items }.orEmpty() }
+				val artists = safe("album artists") {
+					val album = api.userLibraryApi.getItem(itemId = source.albumId).content
+					(album.albumArtists.orEmpty() + album.artistItems.orEmpty()).map { it.id }.toSet()
+				}.orEmpty()
+				blendStation(artistSongs(artists), mix.await(), STATION_TRACKS, ARTIST_EVERY)
+			}
 			source.playlistId != null -> api.instantMixApi.getInstantMixFromPlaylist(itemId = source.playlistId, limit = STATION_TRACKS).content.items
 			else -> emptyList()
 		}
+	}
+
+	/** Songs of the artists (also where they sing along), in a random order */
+	private suspend fun artistSongs(artistIds: Set<UUID>): List<BaseItemDto> {
+		if (artistIds.isEmpty()) return emptyList()
+		return safe("artist songs") {
+			api.itemsApi.getItems(
+				GetItemsRequest(
+					includeItemTypes = setOf(BaseItemKind.AUDIO),
+					recursive = true,
+					artistIds = artistIds,
+					sortBy = setOf(ItemSortBy.RANDOM),
+					enableTotalRecordCount = false,
+					limit = ARTIST_SONGS,
+				)
+			).content.items
+		}.orEmpty()
+	}
+
+	/** Songs of an album (in its order) or a playlist, to add them to the queue */
+	suspend fun tracksOf(item: BaseItemDto): List<BaseItemDto> = withContext(Dispatchers.IO) {
+		api.itemsApi.getItems(
+			GetItemsRequest(
+				parentId = item.id,
+				includeItemTypes = setOf(BaseItemKind.AUDIO),
+				recursive = true,
+				sortBy = if (item.type == BaseItemKind.MUSIC_ALBUM) setOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER, ItemSortBy.SORT_NAME) else null,
+				enableTotalRecordCount = false,
+				limit = MAX_QUEUE_TRACKS,
+			)
+		).content.items
 	}
 
 	/** Random songs of the library ("Shuffle") */
@@ -524,6 +570,11 @@ class ModernMusicRepository(
 		const val STATION_ARTISTS = 4
 		const val STATION_GENRES = 4
 		const val STATION_TRACKS = 100
+		/** Songs of the artist asked for its radio */
+		const val ARTIST_SONGS = 40
+		/** In the radio of an artist, one of every this many songs is theirs */
+		const val ARTIST_EVERY = 3
+		const val MAX_QUEUE_TRACKS = 300
 		const val MAX_GENRES = 150
 		const val MAX_STATION_ARTISTS = 300
 
@@ -552,3 +603,27 @@ data class MusicLabels(
 	val recommended: String,
 	val becauseYouListen: (String) -> String,
 )
+
+/**
+ * A radio with songs of its artist ([own]) all along: one of every [every], starting with one, and
+ * the mix in between. When one list runs out, the other goes on.
+ */
+internal fun blendStation(
+	own: List<BaseItemDto>,
+	mix: List<BaseItemDto>,
+	total: Int,
+	every: Int,
+): List<BaseItemDto> {
+	val ownSongs = own.distinctBy { it.id }
+	val ownIds = ownSongs.mapTo(HashSet()) { it.id }
+	val others = mix.distinctBy { it.id }.filter { it.id !in ownIds }
+	val result = ArrayList<BaseItemDto>(total)
+	var o = 0
+	var m = 0
+	while (result.size < total && (o < ownSongs.size || m < others.size)) {
+		val ownTurn = result.size % every == 0
+		if ((ownTurn && o < ownSongs.size) || m >= others.size) result += ownSongs[o++]
+		else result += others[m++]
+	}
+	return result
+}

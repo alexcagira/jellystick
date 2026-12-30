@@ -86,6 +86,12 @@ el inicio:
   series); del 1 de diciembre al 6 de enero Navidad; del 1 al 14 de febrero San Valentín; en julio y agosto
   *Taquillazos de verano*.
 - Las filas con más títulos acaban en una tarjeta **Ver todo** que abre la cuadrícula filtrada.
+- **Ver más** (Últimas películas, Últimos episodios y Añadido recientemente, aquí y en el inicio): la lista
+  entera en la cuadrícula de Explorar, en el mismo orden (`BrowseSort.RELEASE_DATE` con `released`, solo lo ya
+  estrenado, o `DATE_ADDED`), por páginas de 60, así que se abre al momento y sin límite. Los episodios se
+  muestran con el póster de su serie, `T1:E5 · fecha` debajo (`BrowseFilter.episodes`, sin géneros, edades ni
+  idioma). En el inicio, si en la barra hay una sola biblioteca de ese tipo se abre esa (las ocultas no salen);
+  con varias, todas.
 - Mantener OK en un póster: el mismo menú que en el inicio (reproducir, visto/no visto, identificar…).
 
 La página carga por partes para salir enseguida: primero *Seguir viendo*, *Últimas películas/episodios* y
@@ -206,7 +212,11 @@ Al abrir una biblioteca de música desde la barra se muestra una página con el 
   favoritos y Listas de reproducción. El orden se cambia en Ajustes → **Secciones de música** (igual que
   las del inicio).
 - En las tarjetas: OK abre el álbum o la lista (en canciones y radios, reproduce); el botón
-  play/pausa del mando reproduce directamente; mantener OK en una canción abre su álbum.
+  play/pausa del mando reproduce directamente. **Mantener OK** (`MusicCardMenu`): en un álbum *Reproducir*,
+  *Aleatorio*, *Radio*, *Ir al artista* y *Añadir a la cola*; en una canción *Reproducir*, *Añadir a la cola*,
+  *Añadir a / Quitar de favoritos*, *Ir al álbum* e *Ir al artista*; en una lista *Reproducir*, *Aleatorio*,
+  *Radio* y *Añadir a la cola*. Lo mismo en los álbumes de la página de un artista. No depende de la cola
+  compartida. En artistas, géneros y radios abre su página como antes.
 
 Las recomendaciones y las radios salen del propio servidor de Jellyfin, sin servicios externos:
 
@@ -214,6 +224,9 @@ Las recomendaciones y las radios salen del propio servidor de Jellyfin, sin serv
   de "semilla" y se piden álbumes parecidos (`/Albums/{id}/Similar`), quitando los que ya escuchas.
 - Las radios son mezclas instantáneas de Jellyfin (`InstantMix`): "Tu mix" a partir de tu álbum más
   escuchado, una radio por cada uno de tus 4 artistas más escuchados y otra por tus 4 géneros favoritos.
+- **Radios de artista** (y de un álbum: sus artistas): la mezcla del servidor a menudo no traía ninguna
+  canción del artista, así que se piden 40 suyas al azar (`ArtistIds`, también donde colabora) y se
+  intercalan: una de cada tres, empezando por una (`blendStation`), hasta 100 canciones.
 - Si todavía no hay nada escuchado, se muestran álbumes al azar y géneros de la biblioteca.
 - Las sugerencias mejoran con buenos metadatos (géneros y artistas bien etiquetados, p. ej. con
   MusicBrainz). Opcionalmente, el plugin de ListenBrainz/Last.fm del servidor registra lo que escuchas,
@@ -256,7 +269,12 @@ la **lupa** para buscar solo música.
   la pantalla), **Favorito** (solo el corazón, rojo si ya lo es), Añadir a una lista, Aleatorio, Letra, Ir al artista, Ir al álbum y **Salvapantallas**.
   El nombre del botón aparece al enfocarlo.
 - La pantalla no tiene scroll: la portada se ajusta al espacio que queda, así que siempre se ve entera.
-- **⏪ / ⏩ del mando**: canción anterior / siguiente (también en el salvapantallas, sin salir de él).
+- **⏪ / ⏩ del mando**: canción anterior / siguiente (también en el salvapantallas, sin salir de él). Pulsarlo
+  dos veces rápido cambia una sola canción.
+- **Fuera de Reproduciendo ahora** (`MusicSkipKeys`, en `MainActivity.dispatchKeyEvent`): con una canción
+  sonando o en pausa, ⏩ / ⏪ una vez van 10 s adelante / atrás; dos veces en menos de 450 ms, la canción
+  siguiente / anterior. *Anterior* es la que sonó antes y, si la cola empezó ahí, la de antes en la cola. No
+  actúa en el reproductor de vídeo.
 - La portada, el fondo y la letra de la siguiente canción se cargan mientras suena la actual, así el cambio
   es inmediato (la portada anterior se queda hasta que la nueva está lista).
 - **Salvapantallas**: portada, canción, álbum y artista sobre la portada difuminada; con la letra activada,
@@ -590,10 +608,20 @@ Controles nuevos para películas, episodios y canales (los canales, ver *TV en d
   y bajan a su sitio cuando se oculta (`VideoManager.raiseSubtitlesAbove`).
 - **Miniaturas**: si la versión que se reproduce no tiene imágenes de trickplay se usan las de otra versión del
   mismo archivo, y si el reproductor no trae esa información se pide al servidor.
-- **Controles**: título y logo arriba; barra de progreso (OK reproduce/pausa) con los
-  capítulos marcados con líneas, tiempo transcurrido y restante; episodio anterior / siguiente y "Termina a las…"
-  abajo a la izquierda; abajo a la derecha **audio**, **subtítulos**, **escenas**, **calidad**, **modo de
-  reproducción**, **velocidad** y **desfase de subtítulos**. En pausa se ven dos barras discretas en el centro. Se ocultan solos a los 5 segundos; **Atrás** también los oculta.
+- **Controles**: título y logo arriba, con **cápsulas** debajo como en Plex (`MediaLabels`): el vídeo
+  (*4K DoVi/HDR10+ HEVC Main 10*: tamaño por ancho o alto, HDR, códec y perfil), el audio que suena
+  (*English EAC3 5.1 + Atmos*) y los subtítulos (*English SRT*); se rehacen al cambiar de archivo o de pista.
+  Abajo, **encima de la barra**: episodio anterior / siguiente y "Termina a las…" a la izquierda, y a la derecha
+  **subtítulos**, **audio**, **calidad**, **modo de reproducción**, **velocidad**, **desfase de subtítulos** y
+  Anime4K. ↑ desde la barra va al último botón usado. Debajo de la barra, las **escenas** (sin botón): ↓ desde
+  la barra muestra sus miniaturas con la película sonando, OK salta a esa escena, ↑ (o Atrás) vuelve a la
+  barra y se recogen. En pausa se ven dos barras discretas en el centro. Se ocultan solos a los 5 segundos
+  (no con un menú abierto); **Atrás** cierra el menú o las escenas, y si no, los oculta.
+- **Menús pequeños en la esquina** (`PlayerMenus`): un panel oscuro justo encima del botón que lo abrió,
+  alineado a su derecha y tan alto como quepa (si no, con scroll), en vez de un diálogo en medio de la pantalla;
+  el vídeo sigue a la vista. Audio: «English (EAC3 5.1 + Atmos)» con el título de la pista debajo;
+  subtítulos: «English (SRT)» con CC / forzados / archivo aparte. ↑/↓ entre opciones, ←/→ no salen del panel,
+  ↓ en la última o Atrás cierran y devuelven el foco al botón.
 - **En pausa** (sin controles): "Estás viendo" con el logo, temporada y episodio, año, duración, valoración y
   sinopsis.
 - **☰ del mando: información de reproducción**. Abre (y cierra) un panel de cristal translúcido a la derecha, sin
@@ -656,7 +684,12 @@ Sale un aviso en cada intento y sigue en el mismo punto. El paso que funcionó s
 a mano (también *Reempaquetar*, el remux solo, que manda el vídeo del archivo tal cual aunque pase del límite de
 calidad del reproductor; en archivos HDR, **HLG a SDR** / **HDR10 a SDR** / **Dolby Vision a SDR**, que el servidor
 convierte a la calidad elegida, `PlaybackFallback.applySdr`: el perfil dice que no reproduce ningún HDR; y en archivos
-Dolby Vision el interruptor *Dolby Vision como HDR10*);
+Dolby Vision el interruptor *Dolby Vision como HDR10*; y en archivos AV1 el interruptor **AV1 a HEVC (lo convierte
+el servidor)**, `PlaybackFallback.applyAv1ToHevc`: sin reproducción directa ni copia del vídeo, así que el servidor
+lo convierte con los códecs de transcodificación del perfil (HEVC, o H.264 si no tiene activada la codificación HEVC:
+la app lo avisa una vez), al mismo tamaño, con HDR10 si el servidor lo mantiene y a la calidad elegida. Es para los
+AV1 que el chip del Fire TV 4K Max decodifica con bloques rotos, verdes y rosas, que se arrastran hasta el siguiente
+fotograma clave, mientras que en un móvil o un ordenador se ven bien; el servidor tiene que poder decodificar AV1 4K);
 *Automático* vuelve a intentar la reproducción directa y olvida lo recordado. Transcodificar necesita que
 tu usuario tenga permiso para ello en el servidor y que el servidor pueda hacerlo (CPU o aceleración por hardware).
 El código está en `ui/playback/PlaybackFallback.kt`.

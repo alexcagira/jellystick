@@ -182,6 +182,8 @@ class ModernBrowseViewModel(
 	}
 
 	private fun loadOptions(filter: BrowseFilter) {
+		// Episodes: no genres, tags, ages or audio filter, only watched and the order
+		if (filter.episodes) return
 		val base = filter.copy(genre = null, tag = null, officialRating = null, audioLanguage = null, played = PlayedFilter.ALL)
 		loadLanguages(base)
 		viewModelScope.launch {
@@ -836,7 +838,7 @@ private fun BrowseHeader(
 			}
 
 			Spacer(Modifier.width(4.dp))
-			if (!filter.collections) {
+			if (!filter.collections && !filter.episodes) {
 				FilterPill(
 					text = filter.genre ?: stringResource(R.string.browse_genres),
 					icon = R.drawable.ic_filter,

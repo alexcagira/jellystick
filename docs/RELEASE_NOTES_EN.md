@@ -5,7 +5,7 @@ Every new feature can be turned off in *Settings → Customization → Home* to 
 
 ### Home
 - Streaming-style home screen: floating glass navigation bar, media bar with title logos and a blurred background of the current slide.
-- Rows: **Continue Watching** (in progress and next episodes, sorted by recent activity; it changes instantly when you leave a video, without waiting for the server, also on the movie and TV show pages), **Watchlist**, **Trending this week** ranked 1 to 10: what is **trending on TMDB this week** (with your free TMDB key, in Settings → Customization → Home) and then **on IMDb** (votes gained beyond the usual, from IMDb's official data file), with the most watched on your server for the empty spots; hidden libraries and copies of the same title don't count, **Latest Episodes** (by air date, not by date added), **Latest Films**, **Recently added** and **Favourites**.
+- Rows: **Continue Watching** (in progress and next episodes, sorted by recent activity; it changes instantly when you leave a video, without waiting for the server, also on the movie and TV show pages), **Watchlist**, **Trending this week** ranked 1 to 10: what is **trending on TMDB this week** (with your free TMDB key, in Settings → Customization → Home) and then **on IMDb** (votes gained beyond the usual, from IMDb's official data file), with the most watched on your server for the empty spots; hidden libraries and copies of the same title don't count, **Latest Episodes** (by air date, not by date added), **Latest Films**, **Recently added** and **Favourites**. Latest Episodes, Latest Films and the recently added rows end with a **Show more** card: the whole list in Browse, by release or by date added.
 - Poster badges: resolution (4K, 1080p…), **Dolby Vision**, **Atmos / TrueHD / Digital**, **HDR10+ / HDR / HLG** and **flags for the audio languages** (Latin American Spanish with the Mexican flag, Brazilian Portuguese…).
 - Red *New episode / New season / New series* labels only for what **aired** in the last 14 days (an old season you just added gets no label).
 - No duplicates when a title is in several libraries (e.g. one per language).
@@ -16,7 +16,7 @@ Every new feature can be turned off in *Settings → Customization → Home* to 
 
 ### Movie and TV show libraries
 - Each library gets its own page, like the home screen: media bar, pills with the other libraries of the same kind, **Collections** and **Browse**.
-- Rows: the library's Continue Watching, the library's **Trending this week** (TMDB and IMDb), Latest Films / Latest Episodes (by air date; 16:9 with quality and flags), Recently added, *Because you watched… / liked… / have … in your Watchlist*, IMDb Top 250, collections, studios and networks, genres with their own titles, tags and **seasonal rows** (Halloween, Christmas, Valentine's Day, summer). Long rows end with **See all**.
+- Rows: the library's Continue Watching, the library's **Trending this week** (TMDB and IMDb), Latest Films / Latest Episodes (by air date; 16:9 with quality and flags), Recently added, *Because you watched… / liked… / have … in your Watchlist*, IMDb Top 250, collections, studios and networks, genres with their own titles, tags and **seasonal rows** (Halloween, Christmas, Valentine's Day, summer). Long rows end with **See all**; Latest Films, Latest Episodes and Recently added with **Show more**: the whole list in Browse, in the same order (by release or by date added), page by page so it opens at once.
 - Loads in steps and is cached on the device, so it shows up right away.
 - **Browse**: paged grid with an **A–Z** jump bar, filters (unwatched, watched, favourites), genres merged across languages (Action/Acción), Spanish age ratings, **audio language**, sorting, shuffle and tags.
 - An **IMDb Top 250** collection with your movies, synced every week.
@@ -33,8 +33,11 @@ Every new feature can be turned off in *Settings → Customization → Home* to 
 
 ### Player
 - New controls: a clean screen while playing, seeking with thumbnails (the video only jumps when you press **OK**; otherwise it keeps playing where it was), chapters on the bar, "Ends at…" and a *You're watching* pause screen.
+- **Capsules under the title**, like Plex: the video (*4K DoVi/HDR10+ HEVC Main 10*), the audio playing (*English EAC3 5.1 + Atmos*) and the subtitles (*English SRT*); they change when you pick another track.
+- **Buttons above the seek bar** (↑ from the bar reaches them, starting with the last one used) and **small menus in the corner**, right above their button, so the film stays in view: audio ("English (EAC3 5.1 + Atmos)" with the track title underneath), subtitles ("English (SRT)", with CC / forced / separate file), quality, playback mode, speed, subtitle offset and Anime4K. ↓ on the last option or Back go back to the button.
+- **Scenes under the seek bar**: no button; ↓ from the bar shows their thumbnails while the film keeps playing, OK jumps to the scene and ↑ goes back to the bar.
 - **Subtitles move up** above the seek bar while the controls show and go back down when they hide.
-- Menus for audio, subtitles, chapters, quality, speed, **subtitle offset** and **playback mode**.
+- Menus for audio, subtitles, quality, speed, **subtitle offset** and **playback mode**.
 - **The audio and subtitles you pick are remembered**: a movie's for that movie and an episode's for **every episode of the series** (*None* too). Each file gets the track that looks the same: same language (jpn/ja, fre/fra… count as one) and then the same name (*Signs & Songs* versus *Full*, commentary, SDH), forced flag, codec and channels. If an episode doesn't have that language, the usual default is used.
 - **Subtitles your way** with a preview: one-press styles (Netflix-like, classic, bold, box, yellow), outline or shadow, font, size, weight and colours.
 - **☰ in the player: stream info** in a glass panel on the right: direct play, remux or transcoding and why, the file, the original and sent video and audio, the Fire TV decoders, subtitles (and whether the server burns them in), dropped frames and buffer. Updated every second without stopping the video.
@@ -46,6 +49,7 @@ Every new feature can be turned off in *Settings → Customization → Home* to 
 - **Anime4K in 4K (experimental)**: in the same menu, *4K (experimental): 1080p to 4K* draws at the TV's resolution, so 1080p anime goes through Anime4K's x2 upscale too. *Test 4K* shows a pattern of 1 and 2 pixel lines for 20 s to see whether the TV really gets 4K or the Fire TV reduces it to 1080p. When 4K can't keep up, it goes back to 1080p by itself.
 - **4K HLG (and HDR) that looked like marble**, with blotches and contour lines: video is only decoded by the Fire TV's chip now. When the chip's decoder didn't start (or with *Prefer FFmpeg*), a software decoder that can't handle 10-bit took over; now, if the chip can't, the server converts it.
 - Two more options in *Playback mode* (⇄) for those cases: **HLG to SDR** (or HDR10 / Dolby Vision to SDR: converted by the server, at the chosen quality) and **Repackage (remux) at original quality** (the file's video as it is even over the player's quality limit). Both are kept for the whole series.
+- **AV1 that the Fire TV shows with broken blocks** (green and pink areas, smears that drag on until the next key frame; fine on a phone or a computer): in ⇄, **AV1 to HEVC (converted by the server)**. Only the video changes: same size (4K), HDR10 when the server keeps it and the chosen quality; kept for the whole series. When HEVC encoding is off on the server it sends H.264, and the app says where to turn it on.
 - Fire TV options: **play Dolby Vision as HDR10** (no blocks of earlier frames: the Dolby Vision metadata is removed before decoding), and *audio offload* can be turned off (avoids frozen video with Atmos).
 
 ### Live TV
@@ -63,7 +67,10 @@ Every new feature can be turned off in *Settings → Customization → Home* to 
 ### Music
 - New music page: media bar with recommendations (*Because you listen to…*), **stations** by artist and genre, configurable rows and quick links.
 - Album, playlist, artist and genre pages with a **heart on every song** and an automatic **Favourite Tracks** playlist.
-- Redesigned **Now Playing**: optional lyrics, ⏪/⏩ on the remote change songs, the next cover is already loaded, and a **screensaver** with lyrics and a **Next up** card (cover, song and album of the next one) in the last 10 seconds. The progress bar follows the real position every second (it could reach the end before the song in the screensaver).
+- **Hold OK on an album** of the music page (or of an artist): *Play*, *Shuffle*, *Radio*, *Go to artist* and *Add to queue*. On a song: *Play*, *Add to queue*, *Add to favourites*, *Go to album* and *Go to artist*; on a playlist, *Play*, *Shuffle*, *Radio* and *Add to queue*. It doesn't depend on the shared queue.
+- **⏩ / ⏪ twice quickly** while a song plays, on any screen: next / previous song of the queue or album (once: 10 seconds forward or back). When the queue started at that song, ⏪⏪ plays the one before it in the queue.
+- **Artist stations with their songs**: the *Ariana Grande* station (or an album's) plays one song of the artist out of every three, starting with one, mixed with the rest; before there often was none.
+- Redesigned **Now Playing**: optional lyrics, ⏪/⏩ on the remote change songs (pressing twice quickly changes only one), the next cover is already loaded, and a **screensaver** with lyrics and a **Next up** card (cover, song and album of the next one) in the last 10 seconds. The progress bar follows the real position every second (it could reach the end before the song in the screensaver).
 - The **☰ button** on the remote stops the music from any screen (like *Stop*); in the video player it opens the stream info.
 - A *now playing* bubble in the navigation bar.
 - **Shared queue**: a QR code lets anyone on your Wi-Fi search your library and add songs or albums from their phone. When the queue ends, what played is kept: a new song starts from itself and the earlier ones stay in the queue to play again, until you press ☰.

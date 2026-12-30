@@ -616,6 +616,8 @@ fun ModernLibraryScreen(
 							currentFocus = viewModel.lastFocus
 						},
 						onSeeAll = seeAll?.let { filter -> { navigationRepository.navigate(Destinations.modernBrowse(filter)) } },
+						// The latest and recently added rows go on: "Show more"
+						seeAllLabel = if (section.key in SHOW_MORE_SECTIONS) R.string.browse_show_more else R.string.browse_see_all,
 						modifier = Modifier
 							.padding(top = ModernHomeDimens.SectionSpacing)
 							.onFocusChanged { focusState ->
@@ -743,3 +745,6 @@ private fun LibraryPills(
 		)
 	}
 }
+
+/** Rows whose last card is "Show more" (the list goes on in the grid) */
+private val SHOW_MORE_SECTIONS = setOf("latest_films", "latest_episodes", "recent")

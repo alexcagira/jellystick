@@ -3,6 +3,7 @@
 
 package org.jellyfin.androidtv.ui.music.modern
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -98,6 +99,7 @@ import org.jellyfin.androidtv.ui.home.modern.tryRequestFocus
 import org.jellyfin.androidtv.ui.music.share.SharedQueueDialog
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -130,6 +132,11 @@ fun ModernMusicScreen(
 	val playbackHelper = koinInject<PlaybackHelper>()
 	val playbackLauncher = koinInject<PlaybackLauncher>()
 	val imageLoader = koinInject<ImageLoader>()
+	val mediaManager = koinInject<MediaManager>()
+	val favouriteChanges by viewModel.favouriteChanges.collectAsState()
+	// Hold OK on an album, a song or a playlist: its menu (the last one stays while it fades out)
+	var menuCard by remember { mutableStateOf<MusicCard?>(null) }
+	var lastMenuCard by remember { mutableStateOf<MusicCard?>(null) }
 
 	val listState = rememberLazyListState()
 	val scroller = rememberSmoothListScroller(listState)
@@ -192,10 +199,34 @@ fun ModernMusicScreen(
 
 	fun onCardLongClick(card: MusicCard) {
 		val item = card.item ?: return
-		// Hold OK on a song: its album
-		val target = if (card.kind == MusicCardKind.TRACK) item.albumId ?: item.id else item.id
-		openDetails(target)
+		// Albums, songs and playlists: their menu. The others open their page
+		if (card.hasMenu) {
+			lastMenuCard = card
+			menuCard = card
+		} else {
+			openDetails(item.id)
+		}
 	}
+
+	val cardActions = MusicCardActions(
+		play = { item -> play(item.id) },
+		shuffle = { item -> playbackHelper.retrieveAndPlay(item.id, true, context) },
+		radio = { item ->
+			playStation(if (item.type == org.jellyfin.sdk.model.api.BaseItemKind.PLAYLIST) StationSource(playlistId = item.id) else StationSource(albumId = item.id))
+		},
+		addToQueue = { item ->
+			scope.launch {
+				val tracks = if (item.type == org.jellyfin.sdk.model.api.BaseItemKind.AUDIO) listOf(item) else viewModel.tracksOf(item)
+				if (tracks.isNotEmpty()) {
+					mediaManager.addToAudioQueue(tracks)
+					Toast.makeText(context, R.string.music_added_to_queue, Toast.LENGTH_SHORT).show()
+				}
+			}
+		},
+		isFavorite = { item -> viewModel.isSongFavorite(item, favouriteChanges) },
+		toggleFavorite = viewModel::toggleSongFavorite,
+		open = ::openDetails,
+	)
 
 	// Media bar images in the cache before their slide shows: no empty cover while it changes
 	LaunchedEffect(state.hero) {
@@ -348,6 +379,13 @@ fun ModernMusicScreen(
 		SharedQueueDialog(
 			visible = showSharedQueue,
 			onDismissRequest = { showSharedQueue = false },
+		)
+
+		MusicCardMenu(
+			visible = menuCard != null,
+			card = lastMenuCard,
+			actions = cardActions,
+			onDismissRequest = { menuCard = null },
 		)
 
 		if (state.loading) {

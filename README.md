@@ -45,7 +45,7 @@ Every new screen can be turned off in *Settings → Customization → Home* to g
   **Trending this week** with rank numbers (what is trending this week on **TMDB**, with your free key, and on **IMDb**), **Latest Episodes**, **Latest Films**, **Recently added** and **Favourites**.
 - Poster badges: resolution (4K, 1080p…), **Dolby Vision**, **HDR10+ / HDR / HLG**, **Atmos / TrueHD / Digital** and
   **flags of the audio languages** (Latin American Spanish, Brazilian Portuguese… told apart).
-- **Latest Episodes** and the *New episode / New season / New series* labels go by **air date**, not by the date the file was added; no duplicates when a title is in several libraries, configurable row order.
+- **Latest Episodes** and the *New episode / New season / New series* labels go by **air date**, not by the date the file was added; no duplicates when a title is in several libraries, configurable row order. Latest Episodes, Latest Films and Recently added end with **Show more**: the whole list in Browse, in the same order.
 - **IMDb ratings** on every poster (from IMDb's official dataset, refreshed weekly).
 - Starts instantly: it shows what it showed last time and refreshes in the background; new titles on the server appear by themselves.
 
@@ -63,12 +63,14 @@ Every new screen can be turned off in *Settings → Customization → Home* to g
 ### Player
 - Clean screen while playing; seeking with **thumbnails** that only jumps when you press OK.
 - Chapters on the seek bar, "Ends at…", a *You're watching* screen when paused, and subtitles that move up above the controls.
+- **Capsules under the title** like Plex (video, audio and subtitles playing), the buttons above the seek bar with **small menus in the corner** that leave the film in view, and the **scenes under the bar** with ↓.
 - **Stream info** with ☰: a glass panel with how the file plays (direct, remux or transcoding and why), the video, audio and subtitles, the decoders of the Fire TV and the buffer.
 - **Skip intro / credits / recap** with Jellyfin media segments or Intro Skipper.
 - **Audio and subtitle tracks are remembered** per movie and per series: pick them once and every episode starts with the same language and the same kind of track (full or signs, commentary, SDH).
 - **Subtitles your way**: Netflix-like, classic, bold, box or yellow styles, outline or shadow, font, size and colours, with a preview.
 - **Dolby Vision + HDR10+ files play directly as Dolby Vision** on the Fire TV 4K / 4K Max (with Atmos passthrough), like Plex, instead of being remuxed by the server to HDR.
 - When a file can't play directly, it retries by itself with **Dolby Vision as HDR10**, converted audio or transcoding, and remembers it for the whole series.
+- **AV1 to HEVC** on the server, per series, for AV1 files that the Fire TV decodes with broken blocks (4K and HDR10 kept).
 - **Anime4K** for anime: a *Sharp upscaler*, darker line art, the small restore + upscale networks or Anime4K's **Mode A**, switched on per series from the player (an experimental 4K output too).
 
 ### Live TV
@@ -80,6 +82,8 @@ Every new screen can be turned off in *Settings → Customization → Home* to g
 
 ### Music
 - Music page with recommendations, **stations** by artist and genre, and album, artist and playlist pages with a heart on every song.
+- Hold OK on an album: **Play, Shuffle, Radio, Go to artist, Add to queue** (songs: add to queue or favourites). Artist stations play plenty of that artist's songs.
+- **⏩ / ⏪ twice quickly** anywhere in the app: next / previous song.
 - Redesigned **Now Playing** with lyrics, a **screensaver** with big lyrics and a **Next up** card in the last seconds of each song.
 - **Shared queue**: a QR code lets anyone on your Wi-Fi search your library and add songs from their phone, no app or account needed.
 

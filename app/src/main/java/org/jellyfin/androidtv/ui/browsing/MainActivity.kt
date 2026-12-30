@@ -29,6 +29,7 @@ import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
+import org.jellyfin.androidtv.ui.music.MusicSkipKeys
 import org.jellyfin.androidtv.ui.music.MusicStopper
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -65,6 +66,7 @@ class MainActivity : FragmentActivity() {
 	private val workManager by inject<WorkManager>()
 	private val playbackManager by inject<PlaybackManager>()
 	private val musicStopper by inject<MusicStopper>()
+	private val musicSkipKeys by inject<MusicSkipKeys>()
 	private val api by inject<ApiClient>()
 	private val dataRefreshService by inject<DataRefreshService>()
 
@@ -178,10 +180,12 @@ class MainActivity : FragmentActivity() {
 		}
 	}
 
-	// ☰ of the remote while there is music: stops it, whatever the screen (before the screens get it)
+	// ☰ of the remote while there is music: stops it, whatever the screen (before the screens get it).
+	// ⏩ / ⏪ while a song plays: 10 s, or twice quickly the next / previous song
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean =
 		// In the player ☰ shows the stream info (ModernPlayerScreen)
-		(!ModernPlayerOverlay.isShowing && musicStopper.handleMenuKey(event)) || super.dispatchKeyEvent(event)
+		(!ModernPlayerOverlay.isShowing && (musicStopper.handleMenuKey(event) || musicSkipKeys.handle(event))) ||
+			super.dispatchKeyEvent(event)
 
 	// Forward key events to fragments
 

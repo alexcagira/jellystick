@@ -56,6 +56,8 @@ import kotlin.time.Duration
 data class PlayerOption(
 	val label: String,
 	val selected: Boolean,
+	/** Smaller line under the label ("CC · Forced", the title of a track) */
+	val detail: String? = null,
 	val onSelect: () -> Unit,
 )
 
@@ -93,6 +95,9 @@ class ModernPlayerState {
 	var live by mutableStateOf(false)
 	/** Live TV: the programme on now on the channel */
 	var liveProgram by mutableStateOf<BaseItemDto?>(null)
+
+	/** Capsules under the title: video ("4K DoVi/HDR10+ HEVC Main 10"), audio and subtitles playing */
+	var badges by mutableStateOf<List<String>>(emptyList())
 }
 
 /**
@@ -195,6 +200,11 @@ class ModernPlayerOverlay(
 		val item = controller.currentlyPlayingItem
 		val previous = state.item
 		state.item = item
+		// Another title: its own capsules once its stream starts
+		if (item?.id != previous?.id) {
+			state.badges = emptyList()
+			badgesKey = null
+		}
 		state.live = controller.isLiveTv
 		state.logoUrl = if (state.live) item?.itemImages?.get(ImageType.PRIMARY)?.getUrl(api, maxHeight = CHANNEL_LOGO_HEIGHT, format = ImageFormat.PNG)
 		else imageHelper.getLogoImageUrl(item, 600)
@@ -266,7 +276,32 @@ class ModernPlayerOverlay(
 		state.hasNext = controller.hasNextItem()
 		state.hasPrevious = controller.hasPreviousItem()
 		state.mediaSourceId = controller.currentMediaSource?.id
+		refreshBadges(controller)
 	}
+
+	private var badgesKey: Triple<String?, Int, Int>? = null
+
+	/** The capsules, again when the file or a track changes */
+	private fun refreshBadges(controller: PlaybackController) {
+		// Before the stream starts there is nothing to show (and the controller can't say the tracks)
+		if (controller.currentStreamInfo == null) return
+		val source = controller.currentMediaSource
+		val audioIndex = runCatching { controller.audioStreamIndex }.getOrDefault(-1)
+		val subtitleIndex = runCatching { controller.subtitleStreamIndex }.getOrDefault(-1)
+		val key = Triple(source?.id, audioIndex, subtitleIndex)
+		if (key == badgesKey) return
+		badgesKey = key
+		val streams = source?.mediaStreams.orEmpty()
+		val locale = locale()
+		state.badges = listOfNotNull(
+			streams.firstOrNull { it.type == MediaStreamType.VIDEO }?.let(MediaLabels::video),
+			streams.firstOrNull { it.type == MediaStreamType.AUDIO && it.index == audioIndex }?.let { MediaLabels.audio(it, locale) },
+			streams.firstOrNull { it.type == MediaStreamType.SUBTITLE && it.index == subtitleIndex && subtitleIndex >= 0 }
+				?.let { MediaLabels.subtitle(it, locale) },
+		).filter { it.isNotBlank() }
+	}
+
+	private fun locale(): java.util.Locale = context.resources.configuration.locales.get(0) ?: java.util.Locale.getDefault()
 
 	// Actions from the controls
 
@@ -329,11 +364,17 @@ class ModernPlayerOverlay(
 	fun audioOptions(): List<PlayerOption> {
 		val controller = controller ?: return emptyList()
 		val current = controller.audioStreamIndex
+		val locale = locale()
 		return controller.currentStreamInfo?.selectableAudioStreams.orEmpty().map { stream ->
+			val (label, detail) = MediaLabels.audioOption(stream, locale)
 			PlayerOption(
-				label = stream.displayTitle ?: stream.language ?: "#${stream.index}",
+				label = label,
+				detail = detail,
 				selected = stream.index == current,
-				onSelect = { controller.chooseAudioStream(stream.index) },
+				onSelect = {
+					controller.chooseAudioStream(stream.index)
+					refreshPlayState()
+				},
 			)
 		}
 	}
@@ -343,14 +384,24 @@ class ModernPlayerOverlay(
 		val current = controller.subtitleStreamIndex
 		val subtitles = controller.currentMediaSource?.mediaStreams.orEmpty().filter { it.type == MediaStreamType.SUBTITLE }
 
-		return listOf(PlayerOption(noneLabel, current == -1) { controller.chooseSubtitleIndex(-1) }) +
-			subtitles.map { stream ->
-				PlayerOption(
-					label = stream.displayTitle ?: stream.language ?: "#${stream.index}",
-					selected = stream.index == current,
-					onSelect = { controller.chooseSubtitleIndex(stream.index) },
-				)
-			}
+		val locale = locale()
+		val forced = context.getString(R.string.stream_info_forced).replaceFirstChar { it.titlecase(locale) }
+		val external = context.getString(R.string.stream_info_subtitles_external).replaceFirstChar { it.titlecase(locale) }
+		return listOf(PlayerOption(noneLabel, current == -1) {
+			controller.chooseSubtitleIndex(-1)
+			refreshPlayState()
+		}) + subtitles.map { stream ->
+			val (label, detail) = MediaLabels.subtitleOption(stream, locale, forced, external)
+			PlayerOption(
+				label = label,
+				detail = detail,
+				selected = stream.index == current,
+				onSelect = {
+					controller.chooseSubtitleIndex(stream.index)
+					refreshPlayState()
+				},
+			)
+		}
 	}
 
 	fun qualityOptions(): List<PlayerOption> {
@@ -395,6 +446,15 @@ class ModernPlayerOverlay(
 					label = context.getString(R.string.modern_player_mode_sdr, controller.getHdrLabel() ?: "HDR"),
 					selected = sdr,
 					onSelect = { if (!controller.isHdrAsSdr()) controller.setHdrAsSdr(true) },
+				)
+			} else null,
+			// AV1 that the Fire TV decodes with broken blocks: HEVC from the server (on/off, kept for the series)
+			if (controller.isAv1Video()) {
+				val enabled = controller.isAv1ToHevc()
+				PlayerOption(
+					label = context.getString(R.string.modern_player_mode_av1_hevc),
+					selected = enabled,
+					onSelect = { controller.setAv1ToHevc(!enabled) },
 				)
 			} else null,
 			// Dolby Vision files: their HDR10 layer instead (on/off, also kept for the series)

@@ -86,6 +86,26 @@ class ModernMusicViewModel(
 			.onFailure { Timber.w(it, "Unable to start station") }
 			.getOrDefault(emptyList())
 
+	/** Changes of favourite songs made in this session (the songs of the cards may be older) */
+	val favouriteChanges: StateFlow<Map<java.util.UUID, Boolean>> = favouriteTracks.changes
+
+	fun isSongFavorite(song: BaseItemDto, changes: Map<java.util.UUID, Boolean>) = favouriteTracks.isFavorite(song, changes)
+
+	/** Favourite song: also adds it to (or takes it out of) the "Favourite Tracks" playlist */
+	fun toggleSongFavorite(song: BaseItemDto) {
+		val favorite = !favouriteTracks.isFavorite(song)
+		viewModelScope.launch {
+			runCatching { favouriteTracks.setFavorite(song, favorite) }
+				.onFailure { Timber.w(it, "Unable to change the favourite state of ${song.id}") }
+		}
+	}
+
+	/** Songs of an album or a playlist (hold OK › Add to queue) */
+	suspend fun tracksOf(item: BaseItemDto): List<BaseItemDto> =
+		runCatching { repository.tracksOf(item) }
+			.onFailure { Timber.w(it, "Unable to load the songs of ${item.id}") }
+			.getOrDefault(emptyList())
+
 	suspend fun shuffleTracks(): List<BaseItemDto> {
 		val library = library ?: return emptyList()
 		return runCatching { repository.shuffleTracks(library.id) }
