@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback.modern
 import android.content.Context
 import android.os.SystemClock
 import android.view.View
+import coil3.ImageLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import org.jellyfin.sdk.model.api.ImageFormat
 import org.jellyfin.sdk.model.api.ImageType
 import timber.log.Timber
 import java.time.LocalDateTime
+import java.util.UUID
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,6 +143,7 @@ class ModernPlayerOverlay(
 	private val imageHelper by inject<ImageHelper>()
 	private val userPreferences by inject<UserPreferences>()
 	private val api by inject<ApiClient>()
+	private val imageLoader by inject<ImageLoader>()
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 	private var liveJob: Job? = null
 	private var composeView: View? = null
@@ -286,6 +289,35 @@ class ModernPlayerOverlay(
 		state.hasPrevious = controller.hasPreviousItem()
 		state.mediaSourceId = controller.currentMediaSource?.id
 		refreshBadges(controller)
+		prefetchScenes()
+	}
+
+	private var scenesKey: Pair<UUID, String?>? = null
+	private var scenesJob: Job? = null
+
+	/**
+	 * The images of the scenes (under the seek bar) are loaded when the title starts, not when they
+	 * are opened. Again if the version of the file changes (its own trickplay images).
+	 */
+	private fun prefetchScenes() {
+		val item = state.item ?: return
+		if (state.live || item.chapters.isNullOrEmpty()) return
+		val key = item.id to state.mediaSourceId
+		if (key == scenesKey) return
+		scenesKey = key
+		val mediaSourceId = state.mediaSourceId
+		scenesJob?.cancel()
+		scenesJob = scope.launch {
+			try {
+				// Once the video has its first seconds (the images don't slow its start)
+				delay(1_500)
+				prefetchSceneImages(context, api, imageLoader, item, mediaSourceId)
+			} catch (err: CancellationException) {
+				throw err
+			} catch (err: Exception) {
+				Timber.w(err, "Could not load the scene images ahead")
+			}
+		}
 	}
 
 	private var badgesKey: Triple<String?, Int, Int>? = null

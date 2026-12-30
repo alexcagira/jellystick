@@ -31,6 +31,7 @@ class MediaSessionService(
 			scope = coroutineScope,
 			state = state,
 			manager = manager,
+			skipInsteadOfSeek = options.skipInsteadOfSeek,
 		)
 		val session = MediaSession.Builder(androidContext, player).apply {
 			setId(options.notificationId.toString())

@@ -271,7 +271,7 @@ val appModule = module {
 	// Live TV in the style of the libraries, and the programme pages
 	viewModel { ModernLiveTvViewModel(get(), get()) }
 	viewModel { ModernProgramViewModel(get(), get()) }
-	viewModel { ModernBrowseViewModel(get(), get(), get(), get()) }
+	viewModel { ModernBrowseViewModel(get(), get(), get(), get(), get()) }
 	viewModel { ModernMusicBrowseViewModel(get()) }
 	viewModel { ModernSearchViewModel(get(), get(), get(), get()) }
 	viewModel { DreamViewModel(get(), get(), get(), get(), get()) }

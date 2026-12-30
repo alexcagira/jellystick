@@ -90,8 +90,11 @@ el inicio:
   entera en la cuadrícula de Explorar, en el mismo orden (`BrowseSort.RELEASE_DATE` con `released`, solo lo ya
   estrenado, o `DATE_ADDED`), por páginas de 60, así que se abre al momento y sin límite. Los episodios se
   muestran con el póster de su serie, `T1:E5 · fecha` debajo (`BrowseFilter.episodes`, sin géneros, edades ni
-  idioma). En el inicio, si en la barra hay una sola biblioteca de ese tipo se abre esa (las ocultas no salen);
-  con varias, todas.
+  idioma). En el inicio, si en la barra hay una sola biblioteca que puede tenerlos (de ese tipo o mixta) se
+  abre esa; si no, todas menos las **ocultas en el dispositivo**: una cuadrícula que no es de una biblioteca
+  (Ver más del inicio, género o etiqueta de la búsqueda) pide la lista entera (solo ids y nombres) y quita los
+  títulos de las bibliotecas ocultas y sus episodios (`LibraryVisibilityRepository.hiddenItemIds`), como las
+  filas del inicio; después carga los pósters página a página.
 - Mantener OK en un póster: el mismo menú que en el inicio (reproducir, visto/no visto, identificar…).
 
 La página carga por partes para salir enseguida: primero *Seguir viendo*, *Últimas películas/episodios* y
@@ -272,9 +275,13 @@ la **lupa** para buscar solo música.
 - **⏪ / ⏩ del mando**: canción anterior / siguiente (también en el salvapantallas, sin salir de él). Pulsarlo
   dos veces rápido cambia una sola canción.
 - **Fuera de Reproduciendo ahora** (`MusicSkipKeys`, en `MainActivity.dispatchKeyEvent`): con una canción
-  sonando o en pausa, ⏩ / ⏪ una vez van 10 s adelante / atrás; dos veces en menos de 450 ms, la canción
-  siguiente / anterior. *Anterior* es la que sonó antes y, si la cola empezó ahí, la de antes en la cola. No
-  actúa en el reproductor de vídeo.
+  sonando, cargando o en pausa, ⏩ / ⏪ una vez van 10 s adelante / atrás; dos veces en menos de 800 ms
+  (contados desde que se pulsó la tecla, `KeyEvent.downTime`), la canción siguiente / anterior. *Anterior* es
+  la que sonó antes y, si la cola empezó ahí, la de antes en la cola. No actúa con el reproductor de vídeo
+  abierto. El Fire TV puede mandar las teclas multimedia del mando a la **sesión multimedia** en vez de a la
+  app: ahí llegan como «avanzar / retroceder» (`MediaSessionPlayer.handleSeek`), y
+  `MediaSessionOptions.skipInsteadOfSeek` pregunta a `MusicSkipKeys`, que cuenta las pulsaciones igual: la
+  segunda cambia de canción en vez de buscar.
 - La portada, el fondo y la letra de la siguiente canción se cargan mientras suena la actual, así el cambio
   es inmediato (la portada anterior se queda hasta que la nueva está lista).
 - **Salvapantallas**: portada, canción, álbum y artista sobre la portada difuminada; con la letra activada,
@@ -608,6 +615,13 @@ Controles nuevos para películas, episodios y canales (los canales, ver *TV en d
   y bajan a su sitio cuando se oculta (`VideoManager.raiseSubtitlesAbove`).
 - **Miniaturas**: si la versión que se reproduce no tiene imágenes de trickplay se usan las de otra versión del
   mismo archivo, y si el reproductor no trae esa información se pide al servidor.
+- **Miniaturas de las escenas** (`SceneFrame`): el fotograma de trickplay de unos segundos después del inicio de
+  cada escena, con la imagen de capítulo del servidor encima si la tiene (el servidor no las extrae por defecto,
+  por eso salían vacías). Un mosaico de trickplay de 10×10 son 3200×1800 (23 MB en memoria) y una película tiene
+  varios, así que de cada uno solo se decodifica su miniatura (`BitmapRegionDecoder` sobre el mosaico guardado
+  en la caché de disco de Coil; las miniaturas, en una caché de 16 MB). Se cargan **al empezar** el título
+  (`ModernPlayerOverlay.prefetchScenes`, 1,5 s después para no frenar el arranque), y otra vez si cambia la
+  versión del archivo.
 - **Controles**: título y logo arriba, con **cápsulas** debajo como en Plex (`MediaLabels`): el vídeo
   (*4K DoVi/HDR10+ HEVC Main 10*: tamaño por ancho o alto, HDR, códec y perfil), el audio que suena
   (*English EAC3 5.1 + Atmos*) y los subtítulos (*English SRT*); se rehacen al cambiar de archivo o de pista.

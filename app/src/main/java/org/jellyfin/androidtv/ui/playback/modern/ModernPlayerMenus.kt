@@ -67,8 +67,6 @@ import org.jellyfin.androidtv.ui.home.modern.ModernHomeColors
 import org.jellyfin.androidtv.ui.home.modern.awaitFrames
 import org.jellyfin.androidtv.ui.home.modern.tryRequestFocus
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.imageApi
-import org.jellyfin.sdk.model.api.ImageType
 import org.koin.compose.koinInject
 import java.util.Locale
 
@@ -431,17 +429,14 @@ internal fun ChaptersRow(
 					val interactionSource = remember { MutableInteractionSource() }
 					val focused by interactionSource.collectIsFocusedAsState()
 					val playing = index == currentIndex
+					// The image of the scene made by the server, when it makes them (it's off by
+					// default), on top of the frame of the trickplay images (most videos have them)
 					val imageUrl = remember(item?.id, index, chapter.imageTag) {
 						val itemId = item?.id
-						if (itemId == null || chapter.imageTag == null) null
-						else api.imageApi.getItemImageUrl(
-							itemId = itemId,
-							imageType = ImageType.CHAPTER,
-							imageIndex = index,
-							tag = chapter.imageTag,
-							maxWidth = 320,
-						)
+						val tag = chapter.imageTag
+						if (itemId == null || tag == null) null else chapterImageUrl(api, itemId, index, tag)
 					}
+					val frameMs = remember(chapters, index) { sceneThumbnailMs(chapters, index) }
 
 					Column(
 						modifier = Modifier
@@ -463,6 +458,12 @@ internal fun ChaptersRow(
 									shape = RoundedCornerShape(8.dp),
 								),
 						) {
+							SceneFrame(
+								item = item,
+								mediaSourceId = overlay.state.mediaSourceId,
+								positionMs = frameMs,
+								modifier = Modifier.fillMaxSize(),
+							)
 							if (imageUrl != null) {
 								AsyncImage(
 									model = imageUrl,

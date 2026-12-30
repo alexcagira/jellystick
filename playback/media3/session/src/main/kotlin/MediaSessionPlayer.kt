@@ -34,6 +34,7 @@ internal class MediaSessionPlayer(
 	private val scope: CoroutineScope,
 	private val state: org.jellyfin.playback.core.PlayerState,
 	private val manager: PlaybackManager,
+	private val skipInsteadOfSeek: (forward: Boolean) -> Boolean = { false },
 ) : SimpleBasePlayer(looper) {
 	init {
 		// Invalidate mediasession state when certain player state changes
@@ -159,22 +160,30 @@ internal class MediaSessionPlayer(
 	): ListenableFuture<*> = scope.future(Dispatchers.Main) {
 		Timber.d("handleSeek(mediaItemIndex=$mediaItemIndex, positionMs=$positionMs, seekCommand=$seekCommand)")
 
-		// Queue progress
-		@Suppress("SwitchIntDef")
-		when (seekCommand) {
-			COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-			COMMAND_SEEK_TO_PREVIOUS -> manager.queue.previous()
+		// ⏩ / ⏪ of a remote: the app may want the next / previous entry instead (twice quickly)
+		val forward = seekCommand == COMMAND_SEEK_FORWARD
+		if ((forward || seekCommand == COMMAND_SEEK_BACK) && skipInsteadOfSeek(forward)) {
+			if (forward) manager.queue.next()
+			else manager.queue.previous() ?: (manager.queue.entryIndex.value - 1).takeIf { it >= 0 }?.let { manager.queue.setIndex(it) }
+		} else {
+			// Queue progress
+			@Suppress("SwitchIntDef")
+			when (seekCommand) {
+				COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+				COMMAND_SEEK_TO_PREVIOUS -> manager.queue.previous()
 
-			COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-			COMMAND_SEEK_TO_NEXT -> manager.queue.next()
-		}
+				COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+				COMMAND_SEEK_TO_NEXT -> manager.queue.next()
+			}
 
-		// Seeking
-		val to = when (positionMs) {
-			C.TIME_UNSET -> Duration.ZERO
-			else -> positionMs.milliseconds
+			// Seeking
+			val to = when (positionMs) {
+				C.TIME_UNSET -> Duration.ZERO
+				else -> positionMs.milliseconds
+			}
+			state.seek(to)
 		}
-		state.seek(to)
+		Unit
 	}
 
 	override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {

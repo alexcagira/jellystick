@@ -26,6 +26,7 @@ import org.jellyfin.playback.core.playbackManager
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
 import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
 import org.jellyfin.playback.media3.exoplayer.exoPlayerPlugin
+import org.jellyfin.androidtv.ui.music.MusicSkipKeys
 import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
 import org.jellyfin.sdk.api.client.HttpClientOptions
@@ -93,11 +94,15 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	)
 	install(exoPlayerPlugin(get(), exoPlayerOptions))
 
+	val koinScope = this@createPlaybackManager
 	val mediaSessionOptions = MediaSessionOptions(
 		channelId = notificationChannelId,
 		notificationId = 1,
 		iconSmall = R.drawable.app_icon_foreground,
 		openIntent = pendingIntent,
+		// ⏩ / ⏪ twice quickly while a song plays: the next / previous song (Fire TV sends the
+		// media keys of its remote here)
+		skipInsteadOfSeek = { forward -> koinScope.get<MusicSkipKeys>().skipInsteadOfSeek(forward) },
 	)
 	install(media3SessionPlugin(get(), mediaSessionOptions))
 

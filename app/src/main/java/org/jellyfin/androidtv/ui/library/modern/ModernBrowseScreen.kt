@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import org.jellyfin.androidtv.data.repository.LibraryVisibilityRepository
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.collections.ServiceCollectionsDialog
 import org.jellyfin.androidtv.ui.collections.LanguageCollectionsDialog
@@ -146,6 +147,7 @@ class ModernBrowseViewModel(
 	private val libraryRepository: ModernLibraryRepository,
 	private val homeRepository: ModernHomeRepository,
 	private val audioLanguages: AudioLanguageIndex,
+	private val libraryVisibility: LibraryVisibilityRepository,
 ) : ViewModel() {
 	private val _state = MutableStateFlow(BrowseState(BrowseFilter(title = "")))
 	val state: StateFlow<BrowseState> = _state.asStateFlow()
@@ -154,8 +156,8 @@ class ModernBrowseViewModel(
 	val pages = mutableStateMapOf<Int, List<BrowseCard>>()
 	private val loadingPages = HashSet<Int>()
 	/**
-	 * The whole list of the grid when the app makes it (random order, audio filter): the pages are
-	 * loaded from it. [listNames]: their sort names, for the letters
+	 * The whole list of the grid when the app makes it (random order, audio filter, without the
+	 * hidden libraries): the pages are loaded from it. [listNames]: their sort names, for the letters
 	 */
 	private var listIds: List<UUID>? = null
 	private var listNames: List<String>? = null
@@ -236,6 +238,16 @@ class ModernBrowseViewModel(
 		return byLanguage[language].orEmpty()
 	}
 
+	/** Titles of the libraries hidden on this device (and their episodes, by series) */
+	private suspend fun hiddenItemIds(): Set<UUID> = try {
+		libraryVisibility.hiddenItemIds()
+	} catch (err: CancellationException) {
+		throw err
+	} catch (err: Exception) {
+		Timber.w(err, "Unable to read the titles of the hidden libraries")
+		emptySet()
+	}
+
 	/** After making a collection: the grid again, with it */
 	fun refresh() {
 		_state.update { it.copy(total = null, failed = false, version = it.version + 1, jumpIndex = null) }
@@ -255,9 +267,16 @@ class ModernBrowseViewModel(
 		val version = _state.value.version
 		loadJob = viewModelScope.launch {
 			try {
-				if (filter.sort == BrowseSort.RANDOM || filter.audioLanguage != null) {
+				// Not of one library ("Show more" of the home screen, a genre or tag of the search):
+				// the server gives the titles of every library, the hidden ones stay out
+				val hidden = if (filter.libraryId == null && !filter.collections) hiddenItemIds() else emptySet()
+				if (filter.sort == BrowseSort.RANDOM || filter.audioLanguage != null || hidden.isNotEmpty()) {
 					// The list in its order, then only the titles with the language
 					var titles = repository.titles(filter)
+					if (hidden.isNotEmpty()) titles = titles.filterNot { item ->
+						val seriesId = item.seriesId
+						item.id in hidden || (seriesId != null && seriesId in hidden)
+					}
 					filter.audioLanguage?.let { language ->
 						val wanted = titlesWithLanguage(filter, language)
 						titles = titles.filter { it.id in wanted }
@@ -359,8 +378,9 @@ class ModernBrowseViewModel(
 	}
 
 	suspend fun randomItem(): BaseItemDto? = runCatching {
+		// A list made by the app: one of its titles (the server would pick from every title)
 		val ids = listIds
-		if (_state.value.filter.audioLanguage != null && ids != null) ids.randomOrNull()?.let { repository.cards(listOf(it)).firstOrNull()?.item }
+		if (ids != null) ids.randomOrNull()?.let { repository.cards(listOf(it)).firstOrNull()?.item }
 		else repository.randomItem(_state.value.filter)
 	}.getOrNull()
 

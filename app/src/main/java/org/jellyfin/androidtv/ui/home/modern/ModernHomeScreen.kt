@@ -78,6 +78,7 @@ import org.jellyfin.androidtv.util.PlaybackHelper
 import org.koin.compose.koinInject
 import java.util.Locale
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
 
 /** Height reserved for the top bar when there is no hero carousel */
@@ -457,8 +458,11 @@ internal fun HomeSectionRow(
  * same order (page by page, so it opens at once). Null for the other rows.
  */
 internal fun HomeSectionType.showMoreFilter(title: String, libraries: List<BaseItemDto>): BrowseFilter? {
-	// The library of that kind when there is only one in the bar (hidden ones stay out), else all
-	fun libraryOf(kind: LibraryKind): UUID? = libraries.filter { it.libraryKind == kind }.singleOrNull()?.id
+	// The library of that kind when only one in the bar can have them (a mixed one too), else every
+	// library: the browse grid leaves out the hidden ones
+	fun libraryOf(kind: LibraryKind): UUID? = libraries
+		.filter { it.libraryKind == kind || (it.collectionType == null && it.type == BaseItemKind.COLLECTION_FOLDER) }
+		.singleOrNull()?.id
 	return when (this) {
 		HomeSectionType.LATEST_EPISODES -> BrowseFilter(
 			title = title, libraryId = libraryOf(LibraryKind.SHOWS), episodes = true, sort = BrowseSort.RELEASE_DATE, released = true,

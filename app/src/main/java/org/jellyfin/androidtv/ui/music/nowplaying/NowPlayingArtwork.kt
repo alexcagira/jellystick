@@ -107,8 +107,8 @@ private var lastSongSkipTime = 0L
 internal fun MediaManager.handleSongSkip(event: KeyEvent): Boolean {
 	val skip = event.songSkip() ?: return false
 	if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-		val now = SystemClock.uptimeMillis()
-		val second = skip == lastSongSkip && now - lastSongSkipTime <= MusicSkipKeys.DOUBLE_PRESS_MS
+		val now = event.nativeKeyEvent.downTime.takeIf { it > 0 } ?: SystemClock.uptimeMillis()
+		val second = skip == lastSongSkip && now - lastSongSkipTime in 0..MusicSkipKeys.DOUBLE_PRESS_MS
 		lastSongSkip = if (second) 0 else skip
 		lastSongSkipTime = now
 		if (!second) {

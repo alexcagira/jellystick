@@ -45,7 +45,7 @@ Every new screen can be turned off in *Settings → Customization → Home* to g
   **Trending this week** with rank numbers (what is trending this week on **TMDB**, with your free key, and on **IMDb**), **Latest Episodes**, **Latest Films**, **Recently added** and **Favourites**.
 - Poster badges: resolution (4K, 1080p…), **Dolby Vision**, **HDR10+ / HDR / HLG**, **Atmos / TrueHD / Digital** and
   **flags of the audio languages** (Latin American Spanish, Brazilian Portuguese… told apart).
-- **Latest Episodes** and the *New episode / New season / New series* labels go by **air date**, not by the date the file was added; no duplicates when a title is in several libraries, configurable row order. Latest Episodes, Latest Films and Recently added end with **Show more**: the whole list in Browse, in the same order.
+- **Latest Episodes** and the *New episode / New season / New series* labels go by **air date**, not by the date the file was added; no duplicates when a title is in several libraries, configurable row order. Latest Episodes, Latest Films and Recently added end with **Show more**: the whole list in Browse, in the same order, without the libraries hidden on the device.
 - **IMDb ratings** on every poster (from IMDb's official dataset, refreshed weekly).
 - Starts instantly: it shows what it showed last time and refreshes in the background; new titles on the server appear by themselves.
 
